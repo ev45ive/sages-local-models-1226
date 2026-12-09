@@ -280,3 +280,1113 @@ Docker creates the folder on the first `docker compose up`. Anything already dow
 On Windows, a project folder mounted this way is slower to read than a Docker volume, so loading the model may take a bit longer. For a 1.5B model that's minor.
 
 The comment above `deploy:` still says "Uncomment to use an NVIDIA GPU", but you've already turned the GPU on, so you may want to change that line.
+
+---
+
+_**User (2026-12-09 10:01:34Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\docker-compose.yml in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+run docker compose up and test the model
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:17Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Start compose services in background
+
+`cd "c:/Projects/sages-local-models-1226" && docker compose up -d 2>&1 | tail -20`
+
+```text
+Command was manually backgrounded by user with ID: b2veke02m. Output is being written to: C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\686903bc-fa92-409d-94c4-d7cfecfbc0ec\tasks\b2veke02m.output.
+Session cwd remains c:\Projects\sages-local-models-1226; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:19Z)**_
+
+You moved `docker compose up -d` to the background, so it's still running (probably still pulling the image). I'll run the model test once it finishes.
+
+---
+
+_**User (2026-12-09 10:02:37Z)**_
+
+tail logs in bash
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:41Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Show compose output, status, and recent logs
+
+`cd "c:/Projects/sages-local-models-1226" && cat "C:/Users/ev45i/AppData/Local/Temp/claude/b116b9138d39ba8c/686903bc-fa92-409d-94c4-d7cfecfbc0ec/tasks/b2veke02m.output" | tail -20; echo ---; docker compose ps -a; echo ---; docker compose logs --tail 30 2>&1`
+
+```text
+---
+NAME      IMAGE     COMMAND   SERVICE   CREATED   STATUS    PORTS
+---
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:44Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check image pull progress and Docker daemon
+
+`docker images ollama/ollama; docker ps -a --format '{{.Names}} {{.Status}}' | head; docker info --format '{{.ServerVersion}}' 2>&1`
+
+```text
+REPOSITORY   TAG       IMAGE ID   CREATED   SIZE
+nordvik-retaildw-starter-mssql-1 Exited (137) 2 weeks ago
+retaildw-postgres-1 Exited (255) 3 weeks ago
+retaildw-next-sql Exited (255) 2 months ago
+etl-postgres-dev Exited (0) 2 months ago
+retaildw-sql Exited (255) 2 months ago
+program_manager_db Exited (0) 4 months ago
+mockbin-app-1 Exited (0) 5 months ago
+mockbin-redis-1 Exited (0) 5 months ago
+confluence Exited (143) 6 months ago
+jira Exited (143) 6 months ago
+28.3.0
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:46Z)**_
+
+There's nothing to tail yet. Docker is still downloading the `ollama/ollama` image (about 3 GB), and no containers exist so far. I'll wait for the containers to show up.
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:46Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ToolSearch"><details>
+<summary>Tool use: **ToolSearch**</summary>
+
+**Input:**
+
+- query: `select:Monitor`
+
+**Result:**
+
+```
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:51Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="Monitor"><details>
+<summary>Tool use: **Monitor**</summary>
+ollama compose startup and model pull
+
+```text
+Monitor started (task bg3uewstp, expires in 30m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:02:53Z)**_
+
+I'm now watching the logs, filtered to the useful lines: the containers starting, the server listening, GPU detection, the model download, and any errors. The watch stops when `ollama-pull` exits, and then I'll send a test prompt to the model.
+
+---
+
+_**User (2026-12-09 10:04:40Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\docker-compose.yml in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+give me command to tail logs
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:04:43Z)**_
+
+Run these from the project folder:
+
+```bash
+# All services, live
+docker compose logs -f
+
+# Only the last 50 lines from now on, then live
+docker compose logs -f --tail 50
+
+# One service
+docker compose logs -f ollama
+docker compose logs -f ollama-pull
+```
+
+Both containers have fixed names, so `docker logs -f ollama` and `docker logs -f ollama-pull` work from any folder.
+
+Until the image download finishes and the containers exist, these print nothing. To watch the download itself, run `docker compose pull` in a separate terminal.
+
+---
+
+_**User (2026-12-09 10:05:01Z)**_
+
+<task-notification>
+<task-id>bg3uewstp</task-id>
+<summary>Monitor event: "ollama compose startup and model pull"</summary>
+<event>containers created</event>
+</task-notification>
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:05:02Z)**_
+
+The image has finished downloading and both containers now exist, so the log commands above will show output. Next the server starts and the model download begins; I'm still watching for both.
+
+---
+
+_**User (2026-12-09 10:05:06Z)**_
+
+<task-notification>
+<task-id>b2veke02m</task-id>
+<tool-use-id>toolu_01HN6ZCde5FDC5MKUfTtcxLK</tool-use-id>
+<output-file>C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\686903bc-fa92-409d-94c4-d7cfecfbc0ec\tasks\b2veke02m.output</output-file>
+<status>completed</status>
+<summary>Background command "Start compose services in background" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:05:11Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check compose up result and service status
+
+`cd "c:/Projects/sages-local-models-1226" && cat "C:/Users/ev45i/AppData/Local/Temp/claude/b116b9138d39ba8c/686903bc-fa92-409d-94c4-d7cfecfbc0ec/tasks/b2veke02m.output" | tail -8; echo ---; docker compose ps -a --format '{{.Name}}: {{.Status}}'; echo ---; docker compose logs ollama 2>&1 | grep -iE "listening|inference compute|cuda|error" | tail -5; echo ---; docker compose logs ollama-pull 2>&1 | tr '\r' '\n' | grep -v '^\s*$' | tail -3`
+
+```text
+ Container ollama  Starting
+ Container ollama  Started
+ Container ollama  Waiting
+ Container ollama  Healthy
+ Container ollama-pull  Starting
+ Container ollama-pull  Started
+
+[exited with code 0]
+---
+ollama: Up 10 seconds (healthy)
+ollama-pull: Up 4 seconds
+---
+ollama  | time=2026-12-09T10:05:00.427Z level=INFO source=routes.go:2514 msg="server config" env="map[CUDA_VISIBLE_DEVICES: GGML_VK_VISIBLE_DEVICES: GPU_DEVICE_ORDINAL: HIP_VISIBLE_DEVICES: HSA_OVERRIDE_GFX_VERSION: HTTPS_PROXY: HTTP_PROXY: LLAMA_ARG_FIT: LLAMA_ARG_FIT_TARGET: NO_PROXY: OLLAMA_CONTEXT_LENGTH:0 OLLAMA_CREATE_REMOTE:false OLLAMA_DEBUG:INFO OLLAMA_DEBUG_LOG_REQUESTS:false OLLAMA_EDITOR: OLLAMA_FLASH_ATTENTION:false OLLAMA_GO_TEMPLATE:true OLLAMA_GPU_OVERHEAD:0 OLLAMA_HOST:http://0.0.0.0:11434 OLLAMA_IGPU_ENABLE: OLLAMA_KEEP_ALIVE:24h0m0s OLLAMA_KV_CACHE_TYPE: OLLAMA_LLM_LIBRARY: OLLAMA_LOAD_TIMEOUT:5m0s OLLAMA_MAX_LOADED_MODELS:0 OLLAMA_MAX_QUEUE:512 OLLAMA_MAX_TRANSFER_STREAMS:4 OLLAMA_MODELS:/root/.ollama/models OLLAMA_NOHISTORY:false OLLAMA_NOPRUNE:false OLLAMA_NO_CLOUD:false OLLAMA_NUM_PARALLEL:0 OLLAMA_ORIGINS:[http://localhost https://localhost http://localhost:* https://localhost:* http://127.0.0.1 https://127.0.0.1 http://127.0.0.1:* https://127.0.0.1:* http://0.0.0.0 https://0.0.0.0 http://0.0.0.0:* https://0.0.0.0:* app://* file://* tauri://* vscode-webview://* vscode-file://*] OLLAMA_REMOTES:[ollama.com] OLLAMA_SCHED_SPREAD:false OLLAMA_VULKAN:true ROCR_VISIBLE_DEVICES: http_proxy: https_proxy: no_proxy:]"
+ollama  | time=2026-12-09T10:05:00.540Z level=INFO source=routes.go:2574 msg="Listening on [::]:11434 (version 0.40.21)"
+ollama  | time=2026-12-09T10:05:03.611Z level=INFO source=types.go:32 msg="inference compute" id=0 filter_id=0 library=CUDA compute=8.6 name=CUDA0 description="NVIDIA GeForce RTX 3060 Laptop GPU" libdirs=ollama,cuda_v13 driver=13.3 pci_id=0000:01:00.0 type=discrete total="6.0 GiB" available="5.0 GiB"
+---
+ollama-pull  | pulling 183715c43589:   7% ▕█                 ▏  70 MB/986 MB   20 MB/s     44s[K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+ollama-pull  | pulling 183715c43589:   7% ▕█                 ▏  73 MB/986 MB   20 MB/s     44s[K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+ollama-pull  | pulling 183715c43589:   8% ▕█                 ▏  77 MB/986 MB   20 MB/s     44s[K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:05:14Z)**_
+
+Ollama 0.40.21 is running and healthy on port 11434. It found your NVIDIA RTX 3060 Laptop GPU (6 GB), so the GPU setting you turned on is working.
+
+`qwen2.5:1.5b` is downloading: 8% of 986 MB at about 20 MB/s, roughly 45 seconds left. I'll send the test prompt as soon as `ollama-pull` exits.
+
+---
+
+_**User (2026-12-09 10:05:46Z)**_
+
+<task-notification>
+<task-id>bg3uewstp</task-id>
+<summary>Monitor event: "ollama compose startup and model pull"</summary>
+<event>time=2026-12-09T10:05:00.427Z level=INFO source=routes.go:2514 msg="server config" env="map[CUDA_VISIBLE_DEVICES: GGML_VK_VISIBLE_DEVICES: GPU_DEVICE_ORDINAL: HIP_VISIBLE_DEVICES: HSA_OVERRIDE_GFX_VERSION: HTTPS_PROXY: HTTP_PROXY: LLAMA_ARG_FIT: LLAMA_ARG_FIT_TARGET: NO_PROXY: OLLAMA_CONTEXT_LENGTH:0 OLLAMA_CREATE_REMOTE:false OLLAMA_DEBUG:INFO OLLAMA_DEBUG_LOG_REQUESTS:false OLLAMA_EDITOR: OLLAMA_FLASH_ATTENTION:false OLLAMA_GO_TEMPLATE:true OLLAMA_GPU_OVERHEAD:0 OLLAMA_HOST:http://0.0.0.0:1143...(truncated)
+time=2026-12-09T10:05:00.540Z level=INFO source=routes.go:2574 msg="Listening on [::]:11434 (version 0.40.21)"
+time=2026-12-09T10:05:00.540Z level=INFO source=runner.go:60 msg="discovering available GPUs..."
+time=2026-12-09T10:05:01.164Z level=INFO source=model_recommendations.go:177 msg="model recommendations cache sleep scheduled" wait=3h21m19.618821727s consecutive_failures=0
+time=2026-12-09T10:05:03.611Z level=INFO source=types.go:32 msg="inference compute" id=0 filter_id=0 library=CUDA compute=8.6 name=CUDA0 description="NVIDIA GeForce RTX 3060 Laptop GPU" libdirs=ollama,cuda_v13 driver=13.3 pci_id=0000:01:00.0 type=discrete total="6.0 GiB" available="5.0 GiB"
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l...(truncated)
+pulling 183715c43589:   0% ▕                  ▏  11 KB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   0% ▕                  ▏  18 KB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   0% ▕                  ▏  21 KB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   0% ▕                  ▏  37 KB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   0% ▕                  ▏ 1.2 MB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   0% ▕                  ▏ 2.1 MB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   0% ▕                  ▏ 4.4 MB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   1% ▕                  ▏ 5.7 MB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   1% ▕                  ▏ 8.3 MB/986 MB                  [K[?25h[?2026l[?2026h[?25l[A[1Gpulling manifest [K
+pulling 183715c43589:   1% ▕                  ▏  11 MB
+...(truncated)</event>
+</task-notification>
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:05:48Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="TaskStop"><details>
+<summary>Tool use: **TaskStop**</summary>
+
+```text
+{"message":"Successfully stopped task: bg3uewstp (cd \"c:/Projects/sages-local-models-1226\"\nuntil [ -n \"$(docker compose ps -a -q 2>/dev/null)\" ]; do sleep 2; done\necho \"containers created\"\ndocker compose logs -f --no-log-prefix 2>&1 | tr '\\r' '\\n' | grep -E --line-buffered -i \"listening|success|error|fail|pulling manifest|inference compute|no compatible|exited|writing manifest|cuda|gpu\" &\nLP=$!\nuntil docker compose ps -a ollama-pull --format '{{.State}}' 2>/dev/null | grep -q exited; do sleep 2; done\necho \"ollama-pull: $(docker compose ps -a ollama-pull --format '{{.Status}}')\"\nsleep 1; kill $LP 2>/dev/null)","task_id":"bg3uewstp","task_type":"local_bash","command":"cd \"c:/Projects/sages-local-models-1226\"\nuntil [ -n \"$(docker compose ps -a -q 2>/dev/null)\" ]; do sleep 2; done\necho \"containers created\"\ndocker compose logs -f --no-log-prefix 2>&1 | tr '\\r' '\\n' | grep -E --line-buffered -i \"listening|success|error|fail|pulling manifest|inference compute|no compatible|exited|writing manifest|cuda|gpu\" &\nLP=$!\nuntil docker compose ps -a ollama-pull --format '{{.State}}' 2>/dev/null | grep -q exited; do sleep 2; done\necho \"ollama-pull: $(docker compose ps -a ollama-pull --format '{{.Status}}')\"\nsleep 1; kill $LP 2>/dev/null"}
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:05:49Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Wait for the model pull to finish
+
+`cd "c:/Projects/sages-local-models-1226" && until docker compose ps -a ollama-pull --format '{{.State}}' | grep -q exited; do sleep 3; done; docker compose ps -a ollama-pull --format '{{.Status}}'; docker compose logs ollama-pull 2>&1 | tr '\r' '\n' | grep -iE "success|error" | tail -3`
+
+```text
+Command running in background with ID: b2gh5mon0. Output is being written to: C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\686903bc-fa92-409d-94c4-d7cfecfbc0ec\tasks\b2gh5mon0.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.
+Session cwd remains c:\Projects\sages-local-models-1226; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:05:50Z)**_
+
+My log filter let every progress-bar update through, so I stopped it. I've replaced it with a check that fires once, when the download finishes. Then I'll run the test.
+
+---
+
+_**User (2026-12-09 10:06:05Z)**_
+
+<task-notification>
+<task-id>b2gh5mon0</task-id>
+<tool-use-id>toolu_01AchqJDiYmaMPDhiKZktQfP</tool-use-id>
+<output-file>C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\686903bc-fa92-409d-94c4-d7cfecfbc0ec\tasks\b2gh5mon0.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the model pull to finish" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:06:09Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check the pull result and send a test prompt
+
+`cd "c:/Projects/sages-local-models-1226" && cat "C:/Users/ev45i/AppData/Local/Temp/claude/b116b9138d39ba8c/686903bc-fa92-409d-94c4-d7cfecfbc0ec/tasks/b2gh5mon0.output"; echo ---; curl -s localhost:11434/api/tags; echo; echo ---; curl -s localhost:11434/api/generate -d '{"model":"qwen2.5:1.5b","prompt":"In one sentence, what is Docker?","stream":false}' | python -c "import sys,json;d=json.load(sys.stdin);print(d.get('response') or d);print('load %.2fs, eval %d tok in %.2fs (%.1f tok/s)'%(d['load_duration']/1e9,d['eval_count'],d['eval_duration']/1e9,d['eval_count']/(d['eval_duration']/1e9)))"; echo ---; docker exec ollama ollama ps; du -sh data/ollama`
+
+```text
+Exited (0) 2 seconds ago
+ollama-pull  | success [K[?25h[?2026l
+
+[exited with code 0]
+---
+{"models":[{"name":"llama3:latest","model":"llama3:latest","modified_at":"2024-05-02T22:45:52.377716093+02:00","size":4661224578,"digest":"a6990ed6be412c6a217614b0ec8e9cd6800a743d5dd7e1d7fbe9df09e61d5615","details":{"parent_model":"","format":"gguf","family":"llama","families":["llama"],"parameter_size":"8B","quantization_level":"Q4_0"}},{"name":"mwiewior/bielik:7b-instruct-v0.1.Q3_K_L.gguf","model":"mwiewior/bielik:7b-instruct-v0.1.Q3_K_L.gguf","modified_at":"2025-11-27T09:28:49.271257882+01:00","size":3822025971,"digest":"49bff4c83aba25446356e45547087572e69586f504b7ca9b1b793294f009e278","details":{"parent_model":"","format":"gguf","family":"llama","families":["llama"],"parameter_size":"7B","quantization_level":"Q3_K_L"}}]}
+---
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'load_duration'
+{'error': "model 'qwen2.5:1.5b' not found, try pulling it first"}
+---
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+941M	data/ollama
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:06:12Z)**_
+
+<think><details><summary>Thought Process</summary>
+The model downloaded, but localhost:11434 is serving a different Ollama that lacks qwen2.5, so I'm checking whether a Windows-installed copy is holding that port.
+
+</details></think>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:06:21Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="PowerShell"><details>
+<summary>Tool use: **PowerShell**</summary>
+Find processes listening on port 11434
+
+```text
+:::11434  pid=75136  com.docker.backend  C:\Program Files\Docker\Docker\resources\com.docker.backend.exe
+127.0.0.1:11434  pid=36296  wslrelay  C:\Program Files\WSL\wslrelay.exe
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:08:08Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Test the model inside the container
+
+`docker exec ollama ollama list; echo ---; docker exec ollama ollama run qwen2.5:1.5b "In one sentence, what is Docker?" 2>/dev/null; echo ---; docker exec ollama ollama ps`
+
+```text
+NAME            ID              SIZE      MODIFIED       
+qwen2.5:1.5b    65ec06548149    986 MB    21 seconds ago    
+---
+Docker is a platform that makes it easy to build, ship, and run distributed applications.
+
+---
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL             
+qwen2.5:1.5b    65ec06548149    1.2 GB    100% GPU     4096       llamacpp    24 hours from now
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:08:12Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Call the API over IPv6 and list WSL distros
+
+`curl -s -g "http://[::1]:11434/api/generate" -d '{"model":"qwen2.5:1.5b","prompt":"In one sentence, what is Docker?","stream":false}' | python -c "import sys,json;d=json.load(sys.stdin);print(d.get('response') or d);print('eval %d tok in %.2fs (%.0f tok/s)'%(d['eval_count'],d['eval_duration']/1e9,d['eval_count']/(d['eval_duration']/1e9)))"; echo ---; wsl -l -v 2>/dev/null | tr -d '\0'`
+
+```text
+Docker is an open platform that allows developers to build, ship, and run distributed applications.
+eval 20 tok in 0.27s (74 tok/s)
+---
+  NAME              STATE           VERSION
+* Ubuntu            Running         2
+  docker-desktop    Running         2
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:08:17Z)**_
+
+The model runs on your GPU, but you can't reach it at `localhost:11434` yet, because another Ollama is already using that port.
+
+**Test results**
+- The model downloaded successfully into `data/ollama` (986 MB).
+- Run inside the container, `qwen2.5:1.5b` answered: *"Docker is a platform that makes it easy to build, ship, and run distributed applications."*
+- `ollama ps` shows it 100% on the GPU (1.2 GB of memory, 4096-token context). Through the API it generated about 74 tokens/s.
+
+**The port problem**
+- An Ollama running inside your **Ubuntu WSL distro** holds `127.0.0.1:11434` (it has `llama3` and `bielik`). Docker's container is on the same port number, so `http://localhost:11434` and `127.0.0.1:11434` reach the WSL one.
+- Only the IPv6 address `http://[::1]:11434` reaches the container.
+
+There are two ways to fix it:
+1. **Move the container to another port (my recommendation).** Change `"11434:11434"` to `"11435:11434"` in [docker-compose.yml](docker-compose.yml) and use `http://localhost:11435`. The WSL Ollama keeps working as it is.
+2. **Stop the WSL Ollama.** Run `sudo systemctl disable --now ollama` inside Ubuntu, and the container gets `localhost:11434` to itself.
+
+Should I make the change for option 1?
+
+---
+
+_**User (2026-12-09 10:09:27Z)**_
+
+2. stop wsl ollama
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:09:32Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Stop and disable the Ollama service in WSL Ubuntu
+
+`wsl -d Ubuntu -u root -- systemctl disable --now ollama 2>&1; echo "exit=$?"; wsl -d Ubuntu -u root -- systemctl is-active ollama; wsl -d Ubuntu -u root -- systemctl is-enabled ollama`
+
+```text
+Exit code 1
+Removed /etc/systemd/system/default.target.wants/ollama.service.
+exit=0
+inactive
+disabled
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:09:38Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="PowerShell"><details>
+<summary>Tool use: **PowerShell**</summary>
+Check what still listens on port 11434
+
+```text
+::  com.docker.backend
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:09:44Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Test the model via localhost:11434
+
+`curl -s localhost:11434/api/tags | python -c "import sys,json;print([m['name'] for m in json.load(sys.stdin)['models']])"; curl -s localhost:11434/api/generate -d '{"model":"qwen2.5:1.5b","prompt":"Say hello in Polish.","stream":false}' | python -c "import sys,json;d=json.load(sys.stdin);print(d.get('response') or d)"`
+
+```text
+['qwen2.5:1.5b']
+Cześć! (Chyba!)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:09:47Z)**_
+
+The Ollama in Ubuntu WSL is stopped and won't start on boot. `localhost:11434` now reaches your Docker container.
+
+- **Port:** only Docker is listening on 11434 now; the WSL relay is gone.
+- **Models:** `localhost:11434/api/tags` lists only `qwen2.5:1.5b`.
+- **Test prompt:** "Say hello in Polish." got back `Cześć! (Chyba!)`. "Cześć" is correct; the "(Chyba!)", Polish for "I think!", is just the small model rambling.
+
+Your `llama3` and `bielik` models are still on disk inside Ubuntu; I only stopped the service. To use them again, run `wsl -u root systemctl start ollama`, but stop the Docker container first or the port clash comes back.
+
+---
+
+_**User (2026-12-09 10:15:16Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\data\ollama\id_ed25519 in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+utwórz dokument w docs z opisem co jest co i jak to działa aby inny deweloper który nie zna dobrze dockeara ani ollama mógł to odtworzyć
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:15:25Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check README, data dir contents, and gitignore
+
+`cd "c:/Projects/sages-local-models-1226" && cat README.md; ls data/ollama; git check-ignore -v data/ollama/id_ed25519`
+
+```text
+# sages-local-models-1226cache/
+id_ed25519
+id_ed25519.pub
+models/
+.gitignore:2:data/	data/ollama/id_ed25519
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:15:27Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+<tool_use_error>File has been modified since read, either by the user or by a linter. Read it again before attempting to write it.</tool_use_error>
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:16:28Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+````markdown
+# Lokalny model językowy: Ollama + qwen2.5:1.5b w Dockerze
+
+Ten dokument opisuje, jak uruchomić na własnym komputerze lokalny model językowy (LLM) `qwen2.5:1.5b`, z którym rozmawia się przez HTTP API. Nie musisz znać Dockera ani Ollamy: poniżej jest wyjaśnienie pojęć, opis każdego pliku i instrukcja krok po kroku.
+
+## Spis treści
+
+1. [Co tu jest i jak to działa](#1-co-tu-jest-i-jak-to-działa)
+2. [Słowniczek pojęć](#2-słowniczek-pojęć)
+3. [Wymagania](#3-wymagania)
+4. [Pliki w projekcie](#4-pliki-w-projekcie)
+5. [Opis docker-compose.yml](#5-opis-docker-composeyml)
+6. [Uruchomienie krok po kroku](#6-uruchomienie-krok-po-kroku)
+7. [Jak korzystać z modelu](#7-jak-korzystać-z-modelu)
+8. [Codzienne komendy](#8-codzienne-komendy)
+9. [Rozwiązywanie problemów](#9-rozwiązywanie-problemów)
+10. [Bezpieczeństwo](#10-bezpieczeństwo)
+
+---
+
+## 1. Co tu jest i jak to działa
+
+```
+ Twój kod / curl / przeglądarka
+            │  HTTP, port 11434
+            ▼
+ ┌──────────────────────────────┐        ┌─────────────────────────┐
+ │ kontener "ollama"            │        │ kontener "ollama-pull"  │
+ │ serwer Ollama (stale działa) │◄───────│ jednorazowo pobiera     │
+ │ ładuje model do GPU/RAM      │ HTTP   │ model qwen2.5:1.5b      │
+ └──────────────┬───────────────┘        │ i się kończy            │
+                │                        └─────────────────────────┘
+                │ pliki modelu
+                ▼
+   ./data/ollama  (folder na Twoim dysku)
+```
+
+- **Ollama** to program, który pobiera modele językowe i udostępnia je przez HTTP API (domyślnie na porcie `11434`).
+- **qwen2.5:1.5b** to mały model (1,5 mld parametrów, ok. 1 GB). Działa szybko nawet na laptopie, ale jego odpowiedzi są prostsze niż w dużych modelach.
+- **Docker** uruchamia Ollamę w odizolowanym „pudełku” (kontenerze). Dzięki temu nie trzeba nic instalować w systemie poza samym Dockerem.
+- **Docker Compose** opisuje w jednym pliku (`docker-compose.yml`), jakie kontenery uruchomić i jak je połączyć. Całość startuje jedną komendą.
+
+Przebieg `docker compose up -d`:
+
+1. Docker pobiera obraz `ollama/ollama` z internetu (tylko za pierwszym razem, ok. 3 GB).
+2. Startuje kontener `ollama`, czyli serwer.
+3. Docker co 10 s sprawdza, czy serwer odpowiada (tzw. *healthcheck*).
+4. Gdy serwer jest gotowy, startuje kontener `ollama-pull`. Wysyła on do serwera polecenie „pobierz model `qwen2.5:1.5b`” i kończy działanie.
+5. Model trafia do folderu `./data/ollama`. Przy kolejnych uruchomieniach nie jest pobierany ponownie.
+
+---
+
+## 2. Słowniczek pojęć
+
+| Pojęcie | Znaczenie |
+|---|---|
+| **Obraz** (image) | Gotowy „szablon” systemu z zainstalowanym programem, np. `ollama/ollama:latest`. Pobierany z Docker Hub. |
+| **Kontener** (container) | Uruchomiona kopia obrazu. Można go zatrzymać, usunąć i stworzyć od nowa. Bez dodatkowej konfiguracji dane w środku znikają razem z nim. |
+| **Docker Compose** | Narzędzie, które czyta `docker-compose.yml` i uruchamia opisane tam kontenery (tzw. *serwisy*). |
+| **Mapowanie portów** | `"11434:11434"` oznacza: port 11434 na Twoim komputerze → port 11434 w kontenerze. Bez tego serwer nie byłby dostępny z zewnątrz kontenera. |
+| **Bind mount** | `./data/ollama:/root/.ollama` oznacza, że folder `data/ollama` z projektu jest widoczny w kontenerze jako `/root/.ollama`. Dzięki temu pobrane modele przeżywają usunięcie kontenera. |
+| **Healthcheck** | Komenda, którą Docker uruchamia cyklicznie, żeby sprawdzić, czy kontener „żyje”. |
+| **Model** | Plik z wagami sieci neuronowej (tu w formacie GGUF), który Ollama ładuje do pamięci GPU lub RAM. |
+| **Tag modelu** | `qwen2.5:1.5b`: przed dwukropkiem jest nazwa rodziny modeli, po nim wariant (rozmiar). Listę modeli znajdziesz na https://ollama.com/library. |
+
+---
+
+## 3. Wymagania
+
+**Obowiązkowo:**
+- **Docker Desktop** (Windows/macOS) albo Docker Engine z pluginem Compose (Linux). Na Windows Docker Desktop powinien działać na backendzie **WSL 2** (to ustawienie domyślne).
+- Ok. **5 GB wolnego miejsca**: ok. 3 GB na obraz i 1 GB na model.
+- Internet przy pierwszym uruchomieniu.
+
+Sprawdzenie:
+
+```bash
+docker --version
+docker compose version
+```
+
+Obie komendy muszą wypisać wersję. Jeśli `docker` zgłasza błąd połączenia, uruchom aplikację Docker Desktop i poczekaj, aż się włączy.
+
+**Opcjonalnie (dla przyspieszenia przez GPU):**
+- Karta **NVIDIA** z aktualnym sterownikiem. Na Windows + Docker Desktop + WSL 2 nic więcej nie trzeba instalować.
+- Na Linuxie trzeba dodatkowo zainstalować **NVIDIA Container Toolkit**.
+- Bez karty NVIDIA zobacz [sekcję 9: „Brak karty NVIDIA”](#brak-karty-nvidia). Model 1.5B działa wtedy na CPU, wolniej, ale używalnie.
+
+---
+
+## 4. Pliki w projekcie
+
+| Ścieżka | Co to jest |
+|---|---|
+| `docker-compose.yml` | Definicja kontenerów: serwer Ollama oraz jednorazowe pobranie modelu. |
+| `data/ollama/` | Dane Ollamy na Twoim dysku. Tworzy się sam przy pierwszym uruchomieniu. **Nie jest commitowany** (jest w `.gitignore`). |
+| `data/ollama/models/` | Pobrane modele (ok. 1 GB). |
+| `data/ollama/id_ed25519`, `id_ed25519.pub` | Klucze wygenerowane automatycznie przez Ollamę (służą do logowania w ollama.com). Klucz prywatny: **nie udostępniać, nie commitować**. |
+| `.gitignore` | Zawiera wpis `data/`, aby modele i klucze nie trafiły do repozytorium. |
+
+---
+
+## 5. Opis docker-compose.yml
+
+```yaml
+services:
+  ollama:                                  # serwis 1: serwer Ollama
+    image: ollama/ollama:latest            # oficjalny obraz Ollamy z Docker Hub
+    container_name: ollama                 # stała nazwa, np. do: docker logs ollama
+    ports:
+      - "11434:11434"                      # host:kontener, API dostępne na localhost:11434
+    volumes:
+      - ./data/ollama:/root/.ollama        # modele zapisywane w folderze projektu
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h              # model zostaje w pamięci 24h po ostatnim użyciu
+                                           # (domyślnie 5 min, potem pierwsze zapytanie jest wolniejsze)
+    healthcheck:                           # jak Docker sprawdza, czy serwer już działa
+      test: ["CMD", "ollama", "list"]      # komenda kończy się sukcesem tylko, gdy serwer odpowiada
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped                # serwer sam wstaje po restarcie Dockera/komputera,
+                                           # chyba że ręcznie go zatrzymasz
+    deploy:                                # dostęp do GPU NVIDIA
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all                   # wszystkie dostępne karty
+              capabilities: [gpu]
+
+  ollama-pull:                             # serwis 2: jednorazowe pobranie modelu
+    image: ollama/ollama:latest            # ten sam obraz, bo potrzebujemy tylko klienta "ollama"
+    container_name: ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy         # start dopiero, gdy serwer przejdzie healthcheck
+    environment:
+      - OLLAMA_HOST=http://ollama:11434    # klient łączy się z serwerem po nazwie serwisu
+                                           # (Compose tworzy sieć, w której "ollama" to adres kontenera)
+    entrypoint: ["ollama", "pull", "qwen2.5:1.5b"]   # zamiast startować serwer: pobierz model
+    restart: "no"                          # po zakończeniu nie uruchamiaj ponownie
+```
+
+**Jak zmienić model?** W linii `entrypoint` zamień `qwen2.5:1.5b` na inny tag z https://ollama.com/library (np. `qwen2.5:7b`) i uruchom `docker compose up -d` jeszcze raz. Pamiętaj, że większe modele potrzebują więcej pamięci GPU lub RAM.
+
+---
+
+## 6. Uruchomienie krok po kroku
+
+Wszystkie komendy uruchamiaj w folderze projektu (tam, gdzie leży `docker-compose.yml`).
+
+**Krok 1: sprawdź, czy port 11434 jest wolny.** Jeśli masz już zainstalowaną Ollamę w systemie (Windows, WSL albo macOS), zajmuje ona ten sam port. Zobacz [sekcję 9: „Port 11434 zajęty”](#port-11434-zajęty).
+
+**Krok 2: uruchom.**
+
+```bash
+docker compose up -d
+```
+
+`-d` (*detached*) uruchamia kontenery w tle. Pierwsze uruchomienie trwa kilka minut, bo pobiera obraz. Komenda kończy się, gdy serwer jest gotowy i rozpoczęło się pobieranie modelu.
+
+**Krok 3: poczekaj na pobranie modelu (ok. 1 GB).**
+
+```bash
+docker compose logs -f ollama-pull
+```
+
+`-f` (*follow*) wyświetla logi na bieżąco. Gdy zobaczysz `success`, naciśnij `Ctrl+C`. Spowoduje to tylko wyjście z podglądu logów, a kontenery nadal działają.
+
+**Krok 4: sprawdź stan.**
+
+```bash
+docker compose ps -a
+```
+
+Oczekiwany wynik:
+- `ollama`: `Up ... (healthy)`
+- `ollama-pull`: `Exited (0)`. To jest **poprawne**: kod `0` oznacza sukces, a ten kontener ma się zakończyć.
+
+**Krok 5: sprawdź, czy model jest dostępny i czy używa GPU.**
+
+```bash
+docker exec ollama ollama list     # powinno pokazać qwen2.5:1.5b
+docker exec ollama ollama run qwen2.5:1.5b "Czym jest Docker? Odpowiedz jednym zdaniem."
+docker exec ollama ollama ps       # kolumna PROCESSOR: "100% GPU" albo "100% CPU"
+```
+
+`docker exec ollama <komenda>` uruchamia komendę wewnątrz działającego kontenera `ollama`.
+
+Sprawdzenie, czy Ollama wykryła GPU:
+
+```bash
+docker compose logs ollama | grep "inference compute"
+```
+
+W wyniku powinna pojawić się nazwa karty, np. `library=CUDA ... description="NVIDIA GeForce RTX 3060 Laptop GPU"`. Na Windows w PowerShell zamiast `grep` użyj `Select-String`.
+
+---
+
+## 7. Jak korzystać z modelu
+
+### Tryb interaktywny (czat w terminalu)
+
+```bash
+docker exec -it ollama ollama run qwen2.5:1.5b
+```
+
+Czat kończy się komendą `/bye`.
+
+### HTTP API: bash / Git Bash
+
+```bash
+# lista modeli
+curl http://localhost:11434/api/tags
+
+# pojedyncze zapytanie
+curl http://localhost:11434/api/generate -d '{
+  "model": "qwen2.5:1.5b",
+  "prompt": "Wymień trzy zalety Dockera.",
+  "stream": false
+}'
+
+# rozmowa (format wiadomości jak w czacie)
+curl http://localhost:11434/api/chat -d '{
+  "model": "qwen2.5:1.5b",
+  "messages": [{"role": "user", "content": "Cześć! Kim jesteś?"}],
+  "stream": false
+}'
+```
+
+`"stream": false` zwraca całą odpowiedź naraz. Przy `true` (wartość domyślna) odpowiedź przychodzi kawałkami, linia po linii.
+
+### HTTP API: PowerShell
+
+```powershell
+$body = @{ model = "qwen2.5:1.5b"; prompt = "Wymień trzy zalety Dockera."; stream = $false } | ConvertTo-Json
+(Invoke-RestMethod -Uri http://localhost:11434/api/generate -Method Post -Body $body -ContentType "application/json").response
+```
+
+### API zgodne z OpenAI
+
+Ollama udostępnia też endpoint zgodny z OpenAI: `http://localhost:11434/v1`. Dzięki temu biblioteki klienckie OpenAI (Python, JS, LangChain itp.) działają po zmianie `base_url`. Klucz API może być dowolnym tekstem, np. `"ollama"`.
+
+```bash
+curl http://localhost:11434/v1/chat/completions -H "Content-Type: application/json" -d '{
+  "model": "qwen2.5:1.5b",
+  "messages": [{"role": "user", "content": "Hello!"}]
+}'
+```
+
+---
+
+## 8. Codzienne komendy
+
+| Cel | Komenda |
+|---|---|
+| Uruchom | `docker compose up -d` |
+| Stan kontenerów | `docker compose ps -a` |
+| Logi na żywo (wszystko) | `docker compose logs -f` |
+| Logi serwera, ostatnie 50 linii + na żywo | `docker compose logs -f --tail 50 ollama` |
+| Zatrzymaj (bez usuwania) | `docker compose stop` |
+| Wznów po `stop` | `docker compose start` |
+| Zatrzymaj i usuń kontenery | `docker compose down` (modele w `data/ollama` **zostają**) |
+| Zaktualizuj Ollamę | `docker compose pull`, potem `docker compose up -d` |
+| Dobierz inny model ręcznie | `docker exec ollama ollama pull <tag>` |
+| Usuń model | `docker exec ollama ollama rm <tag>` |
+| Jakie modele są załadowane do pamięci | `docker exec ollama ollama ps` |
+| Usuń wszystko łącznie z modelami | `docker compose down`, potem usuń folder `data/` |
+
+---
+
+## 9. Rozwiązywanie problemów
+
+### Port 11434 zajęty
+
+**Objawy:**
+- `docker compose up` kończy się błędem `port is already allocated` / `bind: address already in use`, albo
+- (podstępniej) wszystko startuje, ale `curl localhost:11434/api/tags` pokazuje **inne modele** niż `docker exec ollama ollama list`, a API zwraca `model 'qwen2.5:1.5b' not found`. Oznacza to, że odpowiada inna instalacja Ollamy, np. w WSL.
+
+**Diagnoza na Windows (PowerShell):**
+
+```powershell
+Get-NetTCPConnection -LocalPort 11434 -State Listen |
+  ForEach-Object { "{0}  {1}" -f $_.LocalAddress, (Get-Process -Id $_.OwningProcess).ProcessName }
+```
+
+- `com.docker.backend` to nasz kontener (w porządku).
+- `wslrelay` to Ollama zainstalowana w dystrybucji WSL (np. Ubuntu).
+- `ollama` / `ollama app` to Ollama zainstalowana w Windows.
+
+**Rozwiązanie A: wyłącz konkurencyjną Ollamę.**
+- W WSL: `wsl -u root systemctl disable --now ollama`. Pobrane tam modele zostają na dysku. Ponowne włączenie: `wsl -u root systemctl enable --now ollama`.
+- W Windows: zamknij Ollamę z zasobnika systemowego (ikona lamy) i wyłącz jej autostart.
+
+**Rozwiązanie B: przenieś kontener na inny port.** W `docker-compose.yml` zmień `"11434:11434"` na np. `"11435:11434"` i używaj `http://localhost:11435`.
+
+### Brak karty NVIDIA
+
+Na komputerze bez GPU NVIDIA kontener `ollama` nie wystartuje (błąd typu `could not select device driver "nvidia"`). Usuń z `docker-compose.yml` cały blok `deploy:` (7 linii) i uruchom ponownie `docker compose up -d`. Model zadziała na CPU.
+
+### GPU nie jest używane (`ollama ps` pokazuje `100% CPU`)
+
+- Zaktualizuj sterownik NVIDIA na Windows.
+- Sprawdź, czy Docker w ogóle widzi kartę: `docker run --rm --gpus all ubuntu nvidia-smi`. Powinna się wyświetlić tabelka z nazwą karty.
+- Docker Desktop: *Settings → General → Use the WSL 2 based engine* musi być włączone.
+- Zobacz `docker compose logs ollama` i szukaj linii z `inference compute` albo błędów zawierających `cuda`.
+
+### `ollama-pull` ma status `Exited (1)`
+
+Pobieranie się nie udało (np. brak internetu albo literówka w nazwie modelu). Sprawdź przyczynę i ponów:
+
+```bash
+docker compose logs ollama-pull
+docker compose up -d        # ponownie uruchomi ollama-pull
+```
+
+### Pierwsza odpowiedź jest wolna
+
+To normalne: model jest wtedy ładowany z dysku do pamięci. Kolejne zapytania są szybkie. `OLLAMA_KEEP_ALIVE=24h` sprawia, że model nie jest wyładowywany z pamięci przez dobę.
+
+### Odpowiedzi modelu są słabe lub dziwne
+
+`qwen2.5:1.5b` to bardzo mały model, dobry do testów i prostych zadań. Lepsze wyniki da większy wariant (np. `qwen2.5:7b`, ok. 4,7 GB). Potrzebuje on jednak odpowiednio więcej pamięci GPU lub RAM.
+
+---
+
+## 10. Bezpieczeństwo
+
+- **API Ollamy nie ma uwierzytelniania.** Mapowanie `"11434:11434"` wystawia port na wszystkich interfejsach sieciowych komputera, więc w sieci lokalnej (np. w biurze, kawiarni) inni mogą używać Twojego modelu. Aby ograniczyć dostęp tylko do własnego komputera, zmień mapowanie na `"127.0.0.1:11434:11434"`.
+- **Folder `data/` nie może trafić do repozytorium.** Zawiera duże pliki modeli oraz prywatny klucz `id_ed25519`. Jest wykluczony w `.gitignore`; nie usuwaj tego wpisu.
+
+````
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\docs\ollama-docker.md (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:16:29Z)**_
+
+The compose file changed since I last read it, so I'm checking that the document still matches it.
+
+_**Agent (claude-opus-5-5 2026-12-09 10:16:30Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `./docker-compose.yml`
+
+```text
+1	services:
+2	  ollama:
+3	    image: ollama/ollama:latest
+4	    container_name: ollama
+5	    ports:
+6	      - "11434:11434"
+7	    volumes:
+8	      - ./data/ollama:/root/.ollama
+9	    environment:
+10	      - OLLAMA_KEEP_ALIVE=24h
+11	    healthcheck:
+12	      test: ["CMD", "ollama", "list"]
+13	      interval: 10s
+14	      timeout: 5s
+15	      retries: 10
+16	      start_period: 10s
+17	    restart: unless-stopped
+18	    # Use an NVIDIA GPU (requires NVIDIA Container Toolkit / Docker Desktop WSL2 GPU support)
+19	    deploy:
+20	      resources:
+21	        reservations:
+22	          devices:
+23	            - driver: nvidia
+24	              count: all
+25	              capabilities: [gpu]
+26	
+27	  # One-shot job: pulls the model into ./data/ollama, then exits
+28	  ollama-pull:
+29	    image: ollama/ollama:latest
+30	    container_name: ollama-pull
+31	    depends_on:
+32	      ollama:
+33	        condition: service_healthy
+34	    environment:
+35	      - OLLAMA_HOST=http://ollama:11434
+36	    entrypoint: ["ollama", "pull", "qwen2.5:1.5b"]
+37	    restart: "no"
+38
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:16:37Z)**_
+
+Odbiorca: deweloper, który nie zna dobrze Dockera ani Ollamy i chce odtworzyć tę konfigurację.
+
+Utworzyłem dokument [docs/ollama-docker.md](docs/ollama-docker.md), w całości po polsku. Sprawdziłem go z aktualną wersją [docker-compose.yml](docker-compose.yml), razem z Twoją poprawką komentarza przy GPU.
+
+Co zawiera:
+- **Jak to działa:** schemat obu kontenerów i folderu `data/ollama` oraz kolejność startu.
+- **Słowniczek:** obraz, kontener, Compose, mapowanie portów, bind mount, healthcheck, tag modelu.
+- **Wymagania** i komendy, którymi można je sprawdzić.
+- **Opis `docker-compose.yml` linia po linii** z komentarzami.
+- **Uruchomienie krok po kroku,** łącznie z wyjaśnieniem, że `Exited (0)` przy `ollama-pull` to sukces, a nie błąd.
+- **Użycie modelu:** czat w terminalu, API przez curl i PowerShell, endpoint zgodny z OpenAI.
+- **Tabela codziennych komend.**
+- **Rozwiązywanie problemów.** Jest tu konflikt portu z Ollamą w WSL, który mieliśmy dzisiaj, wraz z diagnozą `Get-NetTCPConnection`. Opisałem też komputer bez karty NVIDIA (trzeba wtedy usunąć blok `deploy:`, bo kontener nie wystartuje), brak GPU, nieudane pobranie modelu i wolną pierwszą odpowiedź.
+- **Bezpieczeństwo:**
+  - API nie ma uwierzytelniania, a port jest dostępny dla całej sieci lokalnej. Opisałem, jak ograniczyć go do `127.0.0.1`.
+  - Plik `data/ollama/id_ed25519`, który właśnie otworzyłeś, to prywatny klucz wygenerowany przez Ollamę. `.gitignore` już go wyklucza, ale dokument wprost ostrzega, żeby go nie commitować.
+
+Nie commitowałem żadnych zmian.
+
+---
+
+_**User (2026-12-09 10:21:56Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\docs\ollama-docker.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+dopisz jak sprawdzic/zainstalowac/uruchomic wsl na windows dla docker windows
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:04Z)**_
+
+<tool-use data-tool-type="search" data-tool-name="Grep"><details>
+<summary>Tool use: **Grep**</summary>
+ path `./docs/ollama-docker.md` pattern `^#|WSL`
+
+```text
+1:# Lokalny model językowy: Ollama + qwen2.5:1.5b w Dockerze
+5:## Spis treści
+20:## 1. Co tu jest i jak to działa
+52:## 2. Słowniczek pojęć
+67:## 3. Wymagania
+70:- **Docker Desktop** (Windows/macOS) albo Docker Engine z pluginem Compose (Linux). Na Windows Docker Desktop powinien działać na backendzie **WSL 2** (to ustawienie domyślne).
+84:- Karta **NVIDIA** z aktualnym sterownikiem. Na Windows + Docker Desktop + WSL 2 nic więcej nie trzeba instalować.
+90:## 4. Pliki w projekcie
+102:## 5. Opis docker-compose.yml
+149:## 6. Uruchomienie krok po kroku
+153:**Krok 1: sprawdź, czy port 11434 jest wolny.** Jeśli masz już zainstalowaną Ollamę w systemie (Windows, WSL albo macOS), zajmuje ona ten sam port. Zobacz [sekcję 9: „Port 11434 zajęty”](#port-11434-zajęty).
+201:## 7. Jak korzystać z modelu
+203:### Tryb interaktywny (czat w terminalu)
+211:### HTTP API: bash / Git Bash
+214:# lista modeli
+217:# pojedyncze zapytanie
+224:# rozmowa (format wiadomości jak w czacie)
+234:### HTTP API: PowerShell
+241:### API zgodne z OpenAI
+254:## 8. Codzienne komendy
+273:## 9. Rozwiązywanie problemów
+275:### Port 11434 zajęty
+279:- (podstępniej) wszystko startuje, ale `curl localhost:11434/api/tags` pokazuje **inne modele** niż `docker exec ollama ollama list`, a API zwraca `model 'qwen2.5:1.5b' not found`. Oznacza to, że odpowiada inna instalacja Ollamy, np. w WSL.
+289:- `wslrelay` to Ollama zainstalowana w dystrybucji WSL (np. Ubuntu).
+293:- W WSL: `wsl -u root systemctl disable --now ollama`. Pobrane tam modele zostają na dysku. Ponowne włączenie: `wsl -u root systemctl enable --now ollama`.
+298:### Brak karty NVIDIA
+302:### GPU nie jest używane (`ollama ps` pokazuje `100% CPU`)
+306:- Docker Desktop: *Settings → General → Use the WSL 2 based engine* musi być włączone.
+309:### `ollama-pull` ma status `Exited (1)`
+318:### Pierwsza odpowiedź jest wolna
+322:### Odpowiedzi modelu są słabe lub dziwne
+328:## 10. Bezpieczeństwo
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:05Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `./docs/ollama-docker.md`
+
+````text
+5	## Spis treści
+6	
+7	1. [Co tu jest i jak to działa](#1-co-tu-jest-i-jak-to-działa)
+8	2. [Słowniczek pojęć](#2-słowniczek-pojęć)
+9	3. [Wymagania](#3-wymagania)
+10	4. [Pliki w projekcie](#4-pliki-w-projekcie)
+11	5. [Opis docker-compose.yml](#5-opis-docker-composeyml)
+12	6. [Uruchomienie krok po kroku](#6-uruchomienie-krok-po-kroku)
+13	7. [Jak korzystać z modelu](#7-jak-korzystać-z-modelu)
+14	8. [Codzienne komendy](#8-codzienne-komendy)
+15	9. [Rozwiązywanie problemów](#9-rozwiązywanie-problemów)
+16	10. [Bezpieczeństwo](#10-bezpieczeństwo)
+17	
+18	---
+19	
+20	## 1. Co tu jest i jak to działa
+21	
+22	```
+23	 Twój kod / curl / przeglądarka
+24	            │  HTTP, port 11434
+25	            ▼
+26	 ┌──────────────────────────────┐        ┌─────────────────────────┐
+27	 │ kontener "ollama"            │        │ kontener "ollama-pull"  │
+28	 │ serwer Ollama (stale działa) │◄───────│ jednorazowo pobiera     │
+29	 │ ładuje model do GPU/RAM      │ HTTP   │ model qwen2.5:1.5b      │
+30	 └──────────────┬───────────────┘        │ i się kończy            │
+31	                │                        └─────────────────────────┘
+32	                │ pliki modelu
+33	                ▼
+34	   ./data/ollama  (folder na Twoim dysku)
+35	```
+36	
+37	- **Ollama** to program, który pobiera modele językowe i udostępnia je przez HTTP API (domyślnie na porcie `11434`).
+38	- **qwen2.5:1.5b** to mały model (1,5 mld parametrów, ok. 1 GB). Działa szybko nawet na laptopie, ale jego odpowiedzi są prostsze niż w dużych modelach.
+39	- **Docker** uruchamia Ollamę w odizolowanym „pudełku” (kontenerze). Dzięki temu nie trzeba nic instalować w systemie poza samym Dockerem.
+40	- **Docker Compose** opisuje w jednym pliku (`docker-compose.yml`), jakie kontenery uruchomić i jak je połączyć. Całość startuje jedną komendą.
+41	
+42	Przebieg `docker compose up -d`:
+43	
+44	1. Docker pobiera obraz `ollama/ollama` z internetu (tylko za pierwszym razem, ok. 3 GB).
+45	2. Startuje kontener `ollama`, czyli serwer.
+46	3. Docker co 10 s sprawdza, czy serwer odpowiada (tzw. *healthcheck*).
+47	4. Gdy serwer jest gotowy, startuje kontener `ollama-pull`. Wysyła on do serwera polecenie „pobierz model `qwen2.5:1.5b`” i kończy działanie.
+48	5. Model trafia do folderu `./data/ollama`. Przy kolejnych uruchomieniach nie jest pobierany ponownie.
+49	
+50	---
+51	
+52	## 2. Słowniczek pojęć
+53	
+54	| Pojęcie | Znaczenie |
+55	|---|---|
+56	| **Obraz** (image) | Gotowy „szablon” systemu z zainstalowanym programem, np. `ollama/ollama:latest`. Pobierany z Docker Hub. |
+57	| **Kontener** (container) | Uruchomiona kopia obrazu. Można go zatrzymać, usunąć i stworzyć od nowa. Bez dodatkowej konfiguracji dane w środku znikają razem z nim. |
+58	| **Docker Compose** | Narzędzie, które czyta `docker-compose.yml` i uruchamia opisane tam kontenery (tzw. *serwisy*). |
+59	| **Mapowanie portów** | `"11434:11434"` oznacza: port 11434 na Twoim komputerze → port 11434 w kontenerze. Bez tego serwer nie byłby dostępny z zewnątrz kontenera. |
+60	| **Bind mount** | `./data/ollama:/root/.ollama` oznacza, że folder `data/ollama` z projektu jest widoczny w kontenerze jako `/root/.ollama`. Dzięki temu pobrane modele przeżywają usunięcie kontenera. |
+61	| **Healthcheck** | Komenda, którą Docker uruchamia cyklicznie, żeby sprawdzić, czy kontener „żyje”. |
+62	| **Model** | Plik z wagami sieci neuronowej (tu w formacie GGUF), który Ollama ładuje do pamięci GPU lub RAM. |
+63	| **Tag modelu** | `qwen2.5:1.5b`: przed dwukropkiem jest nazwa rodziny modeli, po nim wariant (rozmiar). Listę modeli znajdziesz na https://ollama.com/library. |
+64	
+65	---
+66	
+67	## 3. Wymagania
+68	
+69	**Obowiązkowo:**
+70	- **Docker Desktop** (Windows/macOS) albo Docker Engine z pluginem Compose (Linux). Na Windows Docker Desktop powinien działać na backendzie **WSL 2** (to ustawienie domyślne).
+71	- Ok. **5 GB wolnego miejsca**: ok. 3 GB na obraz i 1 GB na model.
+72	- Internet przy pierwszym uruchomieniu.
+73	
+74	Sprawdzenie:
+75	
+76	```bash
+77	docker --version
+78	docker compose version
+79	```
+80	
+81	Obie komendy muszą wypisać wersję. Jeśli `docker` zgłasza błąd połączenia, uruchom aplikację Docker Desktop i poczekaj, aż się włączy.
+82	
+83	**Opcjonalnie (dla przyspieszenia przez GPU):**
+84	- Karta **NVIDIA** z aktualnym sterownikiem. Na Windows + Docker Desktop + WSL 2 nic więcej nie trzeba instalować.
+85	- Na Linuxie trzeba dodatkowo zainstalować **NVIDIA Container Toolkit**.
+86	- Bez karty NVIDIA zobacz [sekcję 9: „Brak karty NVIDIA”](#brak-karty-nvidia). Model 1.5B działa wtedy na CPU, wolniej, ale używalnie.
+87	
+88	---
+89
+````
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:43Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\docs\ollama-docker.md has been updated successfully.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:43Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\docs\ollama-docker.md has been updated successfully.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:44Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\docs\ollama-docker.md has been updated successfully.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:46Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check that the documented WSL commands work
+
+`wsl --version 2>&1 | tr -d '\0' | head -3; echo ---; wsl --status 2>&1 | tr -d '\0' | head -3`
+
+```text
+Wersja podsystemu WSL: 3.0.5.0
+Wersja jdra: 6.18.58.1-1
+Wersja usBugi WSLg: 1.0.79
+---
+Dystrybucja domy[lna: Ubuntu
+Wersja domy[lna: 2
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 10:22:53Z)**_
+
+Dopisałem do [docs/ollama-docker.md](docs/ollama-docker.md) nową sekcję **3.1. Windows: WSL 2 dla Docker Desktop**. Dodałem ją też do spisu treści, a punkt o Docker Desktop w wymaganiach odsyła teraz do niej.
+
+Zawartość sekcji:
+- **Po co jest WSL 2:** kontenery linuksowe potrzebują jądra Linux, a WSL 2 je dostarcza i daje dostęp do GPU.
+- **Krok 1:** sprawdzenie, czy wirtualizacja jest włączona (Menedżer zadań), i jak ją włączyć w BIOS-ie (VT-x / AMD-V).
+- **Krok 2:** sprawdzenie WSL komendami `wsl --version`, `wsl --status` i `wsl -l -v`, z przykładem poprawnego wyniku.
+- **Krok 3:** instalacja przez `wsl --install --no-distribution` jako administrator. Dla starszych Windows 10 jest wariant awaryjny przez `dism.exe`.
+- **Krok 4:** `wsl --update` i ustawienie wersji 2.
+- **Krok 5:** instalacja Docker Desktop i ustawienia związane z WSL 2.
+- **Krok 6:** weryfikacja przez `docker run --rm hello-world`.
+- **Uruchamianie i zatrzymywanie:** WSL startuje sam razem z Docker Desktop, a `wsl --shutdown` go zatrzymuje.
+- **GPU:** wystarczy sterownik NVIDIA w Windows. Dokument ostrzega, żeby nie instalować sterownika wewnątrz WSL.
+- **`.wslconfig`:** jak ograniczyć RAM i CPU dla WSL.
+- **Tabela najczęstszych błędów:** *WSL needs updating*, `0x80370102`, Docker wiszący na *Starting the Docker Engine*, stara wersja WSL.
+
+Sprawdziłem, że komendy `wsl --version` i `wsl --status` działają tak, jak opisano. U Ciebie jest WSL 3.0.5 i domyślna wersja 2.
+
+Instalacji od zera nie testowałem, bo WSL jest już zainstalowany na tej maszynie. Kroki 3–5 i tabela błędów są więc opisane z wiedzy, bez weryfikacji tutaj.
