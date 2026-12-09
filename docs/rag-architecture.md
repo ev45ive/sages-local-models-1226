@@ -15,7 +15,7 @@ flowchart LR
         API["API FastAPI + LangGraph<br/>reranker w procesie<br/>:8000"]
     end
     subgraph compose["docker compose (infra)"]
-        OLL["Ollama :11434<br/>qwen2.5:1.5b, embed (bge-m3)"]
+        OLL["Ollama :11434<br/>qwen2.5:1.5b, bge-m3"]
         PG[("Postgres 17 :5432<br/>pgvector + pg_trgm<br/>+ checkpointy LangGraph")]
     end
 
@@ -34,9 +34,9 @@ flowchart LR
 
 | Komponent | Technologia | Odpowiedzialność |
 |---|---|---|
-| **Ollama** | kontener z [docker-compose.yml](../docker-compose.yml) | Generowanie (`qwen2.5:1.5b`) i embeddingi (`embed` = bge-m3, `num_ctx 8192`). |
-| **pgvector** | `pgvector/pgvector:pg17` | Dokumenty, chunki z wektorami, indeksy HNSW / trigram / JSONB, wątki, checkpointy LangGraph. |
-| **rag-ingest** | Python, LangChain (`PyMuPDFLoader`, `RecursiveCharacterTextSplitter`, `OllamaEmbeddings`) | Przyrostowe indeksowanie folderu PDF. |
+| **Ollama** | kontener z [docker-compose.yml](../docker-compose.yml) | Generowanie (`qwen2.5:1.5b`) i embeddingi (`bge-m3`, domyślne parametry, bez własnych Modelfiles). |
+| **pgvector** | `pgvector/pgvector:0.8.1-pg17` (kontener `rag-pgvector`) | Dokumenty, chunki z wektorami, indeksy HNSW / trigram / JSONB, wątki, checkpointy LangGraph. |
+| **rag-ingest** | Python, `pymupdf` → `Document` z langchain-core, `RecursiveCharacterTextSplitter`, `OllamaEmbeddings` | Przyrostowe indeksowanie folderu PDF. |
 | **Retrieval** | SQL (psycopg3) + `BaseRetriever` LangChain + sentence-transformers | Wyszukiwanie hybrydowe, filtry, RRF, reranking. |
 | **Graf czatu** | LangGraph + `AsyncPostgresSaver` | Przepisanie pytania, self-query, retrieval, rerank, generowanie. Stan wątków. |
 | **API** | FastAPI, SSE | Endpointy wątków, czatu, facetów i health. Streaming zdarzeń z grafu. |
@@ -75,7 +75,7 @@ flowchart TD
     C -- inny hash --> D[DELETE document<br/>kaskada chunków] --> E
     C -- brak pliku na dysku --> F[DELETE document]
     C -- bez zmian --> G[Pomiń]
-    E --> E1[PyMuPDFLoader: strony + metadane]
+    E --> E1[pymupdf: strony + metadane]
     E1 --> E2[Czyszczenie tekstu]
     E2 --> E3[Split per strona<br/>~1000 znaków / overlap 150]
     E3 --> E4[Embeddingi partiami przez Ollamę]
@@ -247,7 +247,7 @@ DATABASE_URL=postgresql://rag:rag@localhost:5432/rag
 OLLAMA_BASE_URL=http://localhost:11434
 CHAT_MODEL=qwen2.5:1.5b
 CHAT_NUM_CTX=8192
-EMBED_MODEL=embed
+EMBED_MODEL=bge-m3
 EMBED_DIM=1024
 RERANK_MODEL=BAAI/bge-reranker-v2-m3
 RERANK_DEVICE=cpu

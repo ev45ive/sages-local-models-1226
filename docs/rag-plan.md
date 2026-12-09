@@ -8,8 +8,8 @@ Powiązane: [rag-spec.md](rag-spec.md) (wymagania) · [rag-architecture.md](rag-
 |---|---|
 | Uruchomienie | Infra w docker compose (ollama + pgvector); API i frontend lokalnie (`uv`, `npm`) |
 | LLM | `qwen2.5:1.5b` (ten sam co w compose), nazwa w `.env` |
-| Embeddingi | `embed` (bge-m3, 1024 wym., `num_ctx 8192`) z [modelfiles/embed.Modelfile](../modelfiles/embed.Modelfile) |
-| PDF | Tekstowe, `PyMuPDFLoader` (strona = dokument z metadanymi) |
+| Embeddingi | `bge-m3` bezpośrednio z Ollamy (1024 wym., domyślne parametry, bez własnych Modelfiles) |
+| PDF | Tekstowe, `pymupdf` bezpośrednio (strona = `Document` z metadanymi); `langchain-community` jest wygaszany |
 | Ingest | CLI na folder, przyrostowo po SHA-256 |
 | Wyszukiwanie | Hybrydowe: pgvector cosine + `pg_trgm` → RRF → reranker → top-k |
 | Filtry | Z UI (twarde) + self-query LLM (miękkie, walidowane) |
@@ -24,7 +24,7 @@ Powiązane: [rag-spec.md](rag-spec.md) (wymagania) · [rag-architecture.md](rag-
 
 ```
              ┌──────────── docker compose ────────────┐
-PDF folder → │ ollama (qwen2.5:1.5b, embed)           │
+PDF folder → │ ollama (qwen2.5:1.5b, bge-m3)          │
   rag-ingest │ pgvector (pg17 + vector + pg_trgm)     │
      │       └────────────────────────────────────────┘
      ▼                     ▲            ▲
@@ -60,7 +60,7 @@ data/pdfs/<kategoria>/*.pdf    # podfolder = kategoria w metadanych
 
 ```yaml
   pgvector:
-    image: pgvector/pgvector:pg17       # pgvector >= 0.8 (iterative index scans)
+    image: pgvector/pgvector:0.8.1-pg17  # pgvector >= 0.8 (iterative index scans)
     environment: [POSTGRES_USER=rag, POSTGRES_PASSWORD=rag, POSTGRES_DB=rag]
     ports: ["${PG_PORT:-5432}:5432"]
     volumes:
@@ -118,9 +118,9 @@ CREATE TABLE threads (                      -- metadane listy wątków dla UI
 
 1. Przejdź rekurencyjnie po `*.pdf`, policz SHA-256.
 2. Porównaj z `documents`: **nowy** → indeksuj; **zmieniony hash** → usuń dokument (kaskada chunków) i indeksuj ponownie; **brak pliku** → usuń; **bez zmian** → pomiń.
-3. `PyMuPDFLoader` → strony; czyszczenie (łączenie dzielenia wyrazów `-\n`, białe znaki, puste strony).
+3. `pymupdf` → strony; czyszczenie (łączenie dzielenia wyrazów `-\n`, białe znaki, puste strony).
 4. `RecursiveCharacterTextSplitter` per strona (start: ~1000 znaków, overlap 150). Chunk nie przekracza strony, więc cytowanie strony jest dokładne.
-5. `OllamaEmbeddings(model="embed")` partiami (np. 32), zapis jedną transakcją na dokument.
+5. `OllamaEmbeddings(model="bge-m3")` partiami (np. 32), zapis jedną transakcją na dokument.
 6. Raport: dodane / zmienione / usunięte / pominięte, liczba chunków, czas.
 
 Weryfikacja: drugie uruchomienie bez zmian = 0 operacji; podmiana pliku = tylko jego chunki się zmieniają.

@@ -32,6 +32,31 @@ services:
               count: all
               capabilities: [gpu]
 
+  # Baza wektorowa dla RAG (docs/rag-architecture.md): Postgres 17 + pgvector + pg_trgm.
+  pgvector:
+    image: pgvector/pgvector:0.8.1-pg17
+    container_name: rag-pgvector
+    ports:
+      # Na zdalnym hoście ustaw PG_PORT=127.0.0.1:5432.
+      - "${PG_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_USER=${PG_USER:-rag}
+      - POSTGRES_PASSWORD=${PG_PASSWORD:-rag}
+      - POSTGRES_DB=${PG_DB:-rag}
+    volumes:
+      # Wolumen nazwany, nie bind mount: Postgres na Windows nie znosi uprawnień bind mountów.
+      - pgvector-data:/var/lib/postgresql/data
+      # Wykonywany TYLKO przy pierwszym starcie (pusty wolumen).
+      # Zmiana schematu: docker compose down -v pgvector albo ręczny SQL.
+      - ./rag/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
 volumes:
   # Used only when OLLAMA_DATA=ollama-data.
   ollama-data:
+  pgvector-data:

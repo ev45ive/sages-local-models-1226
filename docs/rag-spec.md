@@ -95,7 +95,7 @@ System, który odpowiada na pytania w języku polskim na podstawie zbioru dokume
 
 ## 6. Kryteria akceptacji v1
 
-1. `docker compose up -d` uruchamia Ollamę (z modelami `qwen2.5:1.5b`, `embed`) i pgvector ze schematem.
+1. `docker compose up -d` uruchamia Ollamę (z modelami `qwen2.5:1.5b`, `bge-m3`) i pgvector ze schematem.
 2. `rag-ingest` na przykładowym folderze indeksuje dokumenty. Drugie uruchomienie raportuje 0 zmian.
 3. Podmiana jednego PDF-a powoduje ponowne zaindeksowanie tylko tego pliku.
 4. Pytanie o fakt z dokumentu daje odpowiedź z poprawnym cytowaniem (plik i strona).
