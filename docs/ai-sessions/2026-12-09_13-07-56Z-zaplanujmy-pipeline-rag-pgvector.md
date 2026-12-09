@@ -1166,3 +1166,3147 @@ Kilka rzeczy wymaga uwagi:
 - **Plan powtarza część treści** (schemat bazy, API, etapy grafu). Jeśli chcesz uniknąć rozjazdów przy zmianach, mogę go odchudzić tak, żeby zostały w nim tylko etapy prac i odnośniki.
 - **Diagramów Mermaid nie sprawdzałem.** Nie renderowałem ich, więc nie wiem, czy wyświetlą się poprawnie w podglądzie VS Code lub na GitHubie.
 - **Nazwy API assistant-ui nadal są niesprawdzone** w aktualnej dokumentacji, bo Context7 ma wyczerpany limit. W architekturze jest przy nich adnotacja „do weryfikacji”.
+
+---
+
+_**User (2026-12-09 13:22:55Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+zacznij etap 1: pgvector w compose i ingest CLI
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 13:22:58Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Inspect repo config and tool availability
+
+`cat .gitignore Dockerfile docker/entrypoint.sh; ls data snippets/3c; uv --version; python --version; docker --version; docker ps --format '{{.Names}} {{.Status}} {{.Ports}}'; ls data/pdfs 2>/dev/null; find . -name "*.pdf" -not -path "./.git/*" | head`
+
+```text
+.vs
+data/
+.env
+.env.remote
+# One image for every target: local Docker, a remote host over SSH, and a Runpod Pod.
+# Modelfiles and the startup script are baked in, so nothing depends on host bind mounts.
+ARG OLLAMA_VERSION=latest
+FROM ollama/ollama:${OLLAMA_VERSION}
+
+COPY modelfiles/ /modelfiles/
+COPY docker/entrypoint.sh /entrypoint.sh
+# Strip CRLF in case the repo was checked out on Windows without .gitattributes.
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
+
+ENV OLLAMA_HOST=0.0.0.0:11434 \
+    OLLAMA_KEEP_ALIVE=24h \
+    OLLAMA_PULL="qwen2.5:1.5b bge-m3"
+
+EXPOSE 11434
+ENTRYPOINT ["/entrypoint.sh"]
+#!/bin/sh
+# Starts the Ollama server, then (in the background of the same container):
+#   1. pulls the base models listed in OLLAMA_PULL (space separated),
+#   2. builds one model per /modelfiles/<name>.Modelfile as "<name>".
+# Setup errors are logged but never stop the server.
+
+ollama serve &
+server_pid=$!
+trap 'kill -TERM "$server_pid" 2>/dev/null' TERM INT
+
+until ollama list >/dev/null 2>&1; do
+  kill -0 "$server_pid" 2>/dev/null || exit 1
+  sleep 1
+done
+
+for model in $OLLAMA_PULL; do
+  echo "[setup] pull $model"
+  ollama pull "$model" || echo "[setup] FAILED to pull $model"
+done
+
+for file in /modelfiles/*.Modelfile; do
+  [ -e "$file" ] || continue
+  name=$(basename "$file" .Modelfile)
+  echo "[setup] create $name from $file"
+  ollama create "$name" -f "$file" || echo "[setup] FAILED to create $name"
+done
+
+echo "[setup] done"
+wait "$server_pid"
+data:
+ollama/
+
+snippets/3c:
+DotNetSecurity.cs
+assess.ts
+audit.sql
+auth-context.ts
+case-tool.ts
+cloud-demo.ts
+cloud-gateway.ts
+cloud-transport.ts
+compose-isolation.yaml
+context-labels.ts
+data-policy.ts
+detect-semantic.ts
+injection-demo.ts
+local-client.ts
+pii.ts
+policy.ts
+pseudonym.ts
+secure-chat.ts
+secure-demo.ts
+security-classification.ts
+security.test.ts
+tool-executor.ts
+uv 0.9.25 (38fcac0f3 2026-01-13)
+Python 3.12.5
+Docker version 28.3.0, build 38b7060
+ollama Up 3 hours (healthy) 0.0.0.0:11434->11434/tcp, [::]:11434->11434/tcp
+./Lokalny i hybrydowy asystent AI - Slidev.pdf
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:23:00Z)**_
+
+Ollama działa, `uv` i Python 3.12 są dostępne. Sprawdzam modele w Ollamie i czy port 5432 jest wolny.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:23:03Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+List Ollama models, check port 5432, test embed
+
+`docker exec ollama ollama list; (netstat -ano | grep -E ':5432\s' | head -3) || true; curl -s localhost:11434/api/embed -d '{"model":"embed","input":"test"}' | head -c 200`
+
+```text
+NAME                     ID              SIZE      MODIFIED    
+agent:latest             56948a836582    986 MB    3 hours ago    
+pii-anonymizer:latest    c87f49109e76    986 MB    3 hours ago    
+qwen2.5:1.5b             65ec06548149    986 MB    3 hours ago    
+{"error":"model 'embed' not found"}
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:23:05Z)**_
+
+Brakuje modeli `bge-m3` i `embed` (kontener ruszył zanim dodano embed.Modelfile). Pobieram je.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:24:13Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check modelfiles in container and pull bge-m3
+
+`docker exec ollama ls /modelfiles; docker exec ollama ollama pull bge-m3 2>&1 | tail -2`
+
+```text
+ls: cannot access 'C:/Program Files/Git/modelfiles': No such file or directory
+writing manifest [K
+success [K[?25h[?2026l
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:24:22Z)**_
+
+Sprawdzam, czy `qwen2.5:1.5b` w ogóle zwraca embeddingi przez Ollamę i jak to wypada w porównaniu z `bge-m3` (który właśnie się pobrał).
+
+_**Agent (claude-opus-5-5 2026-12-09 13:24:47Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Compare qwen vs bge-m3 embedding similarity
+
+```bash
+cd "C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad" && cat > embtest.py <<'EOF'
+import json, urllib.request, math
+def emb(model, texts):
+    r = urllib.request.urlopen(urllib.request.Request("http://localhost:11434/api/embed",
+        data=json.dumps({"model": model, "input": texts}).encode(), headers={"Content-Type": "application/json"}))
+    return json.load(r)["embeddings"]
+def cos(a, b): return sum(x*y for x, y in zip(a, b)) / (math.sqrt(sum(x*x for x in a)) * math.sqrt(sum(y*y for y in b)))
+q = "Ile kosztuje bilet miesięczny?"
+docs = ["Cena biletu miesięcznego wynosi 110 zł.", "Kraków leży nad Wisłą.", "Model językowy generuje tekst token po tokenie."]
+for m in ["qwen2.5:1.5b", "bge-m3"]:
+    e = emb(m, [q] + docs)
+    print(m, "dim", len(e[0]), [round(cos(e[0], d), 3) for d in e[1:]])
+EOF
+python embtest.py
+```
+
+```text
+Exit code 1
+Traceback (most recent call last):
+  File "C:\Users\ev45i\AppData\Local\Temp\claude\s\934551330067\scratchpad\embtest.py", line 10, in <module>
+    e = emb(m, [q] + docs)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ev45i\AppData\Local\Temp\claude\s\934551330067\scratchpad\embtest.py", line 3, in emb
+    r = urllib.request.urlopen(urllib.request.Request("http://localhost:11434/api/embed",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python312\Lib\urllib\request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python312\Lib\urllib\request.py", line 521, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "C:\Python312\Lib\urllib\request.py", line 630, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "C:\Python312\Lib\urllib\request.py", line 559, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python312\Lib\urllib\request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "C:\Python312\Lib\urllib\request.py", line 639, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 501: Not Implemented
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:25:41Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Show qwen embed error, run bge-m3 test
+
+`curl -s localhost:11434/api/embed -d '{"model":"qwen2.5:1.5b","input":"test"}'; echo; docker exec ollama ollama --version; cd "C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad" && sed -i 's/for m in \["qwen2.5:1.5b", "bge-m3"\]/for m in ["bge-m3"]/' embtest.py && python embtest.py`
+
+```text
+{"error":"This server does not support embeddings. Start it with `--embeddings`"}
+ollama version is 0.40.21
+bge-m3 dim 1024 [0.831, 0.36, 0.305]
+Shell cwd was reset to c:\Projects\sages-local-models-1226
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:26:07Z)**_
+
+<think><details><summary>Thought Process</summary>
+Test wykazał, że qwen2.5:1.5b nie obsługuje embeddingów, a bge-m3 daje dobre podobieństwa (0.83 dla zdań powiązanych, około 0.3 dla niezwiązanych). Używam więc qwen2.5:1.5b do czatu i bge-m3 do embeddingów, bez własnych Modelfiles, i zaczynam etap 1.
+
+</details></think>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:26:18Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\docker-compose.yml has been updated successfully.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:26:18Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```sql
+-- Schemat RAG (docs/[REDACTED:generic-credential-uri]-architecture.md, sekcja 6).
+-- Wykonywany przez obraz Postgresa tylko na pustym wolumenie.
+
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE IF NOT EXISTS documents (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  source_path text UNIQUE NOT NULL,          -- ścieżka względem katalogu PDF, z "/"
+  filename    text NOT NULL,
+  category    text,                          -- pierwszy podfolder, NULL dla plików w katalogu głównym
+  title       text,                          -- z metadanych PDF
+  sha256      text NOT NULL,
+  page_count  int,
+  metadata    jsonb NOT NULL DEFAULT '{}',   -- np. {"warnings": ["no_text"]}
+  indexed_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- Wymiar musi być równy EMBED_DIM (bge-m3 = 1024).
+CREATE TABLE IF NOT EXISTS chunks (
+  id          bigserial PRIMARY KEY,
+  document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  chunk_index int  NOT NULL,
+  page        int  NOT NULL,                 -- numeracja od 1
+  content     text NOT NULL,
+  embedding   vector(1024) NOT NULL,
+  metadata    jsonb NOT NULL DEFAULT '{}',   -- kopia source/filename/category/title do filtrów
+  UNIQUE (document_id, chunk_index)
+);
+
+CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS chunks_content_trgm   ON chunks USING gin (content gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS chunks_metadata_gin   ON chunks USING gin (metadata jsonb_path_ops);
+CREATE INDEX IF NOT EXISTS chunks_document_id    ON chunks (document_id);
+
+-- Metadane listy wątków czatu; treść rozmów trzyma checkpointer LangGraph (etap 4).
+CREATE TABLE IF NOT EXISTS threads (
+  id         uuid PRIMARY KEY,
+  title      text,
+  archived   boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\db\init.sql (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:26:19Z)**_
+
+Uruchamiam pgvector i sprawdzam, czy schemat się utworzył.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:15Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Start pgvector and verify schema
+
+`docker compose up -d pgvector 2>&1 | tail -5 && for i in $(seq 1 30); do docker exec pgvector pg_isready -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] >/dev/null 2>&1 && break; sleep 1; done; docker exec pgvector psql -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] -c '\dx' -c '\dt' -c "select extversion from pg_extension where extname='vector'"`
+
+```text
+Exit code 1
+ Volume "sages-local-models-1226_pgvector-data"  Created
+time="2026-12-09T14:26:37+01:00" level=warning msg="Found orphan containers ([ollama-pull]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container pgvector  Creating
+ Container pgvector  Error response from daemon: Conflict. The container name "/pgvector" is already in use by container "67f169aa527cebefff13774e3d7387339d2ace90e031ddcdae0b37c92687f139". You have to remove (or rename) that container to be able to reuse that name.
+Error response from daemon: Conflict. The container name "/pgvector" is already in use by container "67f169aa527cebefff13774e3d7387339d2ace90e031ddcdae0b37c92687f139". You have to remove (or rename) that container to be able to reuse that name.
+Error response from daemon: container 67f169aa527cebefff13774e3d7387339d2ace90e031ddcdae0b37c92687f139 is not running
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:17Z)**_
+
+Na maszynie jest już zatrzymany kontener o nazwie `pgvector` spoza tego projektu. Nie ruszam go, tylko nazywam nasz `[REDACTED:generic-credential-uri]-pgvector`.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:26Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Rename container, start pgvector, verify schema
+
+`docker ps -a --filter id=67f169aa527c --format '{{.Names}} {{.Image}} {{.Status}} {{.Label "com.docker.compose.project"}}' && sed -i 's/container_name: pgvector$/container_name: [REDACTED:generic-credential-uri]-pgvector/' docker-compose.yml && grep -n container_name docker-compose.yml && docker compose up -d pgvector 2>&1 | grep -v orphan | tail -3 && for i in $(seq 1 30); do docker exec [REDACTED:generic-credential-uri]-pgvector pg_isready -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] >/dev/null 2>&1 && break; sleep 1; done; sleep 2; docker exec [REDACTED:generic-credential-uri]-pgvector psql -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] -c '\dx' -c '\dt'`
+
+```text
+pgvector ankane/pgvector Exited (255) 3 months ago 
+6:    container_name: ollama
+38:    container_name: [REDACTED:generic-credential-uri]-pgvector
+ Container [REDACTED:generic-credential-uri]-pgvector  Created
+ Container [REDACTED:generic-credential-uri]-pgvector  Starting
+ Container [REDACTED:generic-credential-uri]-pgvector  Started
+                                    List of installed extensions
+  Name   | Version |   Schema   |                            Description                            
+---------+---------+------------+-------------------------------------------------------------------
+ pg_trgm | 1.6     | public     | text similarity measurement and index searching based on trigrams
+ plpgsql | 1.0     | pg_catalog | PL/pgSQL procedural language
+ vector  | 0.8.1   | public     | vector data type and ivfflat and hnsw access methods
+(3 rows)
+
+         List of relations
+ Schema |   Name    | Type  | Owner 
+--------+-----------+-------+-------
+ public | chunks    | table | [REDACTED:generic-credential-uri]
+ public | documents | table | [REDACTED:generic-credential-uri]
+ public | threads   | table | [REDACTED:generic-credential-uri]
+(3 rows)
+[This command modified 1 file you've previously read: docker-compose.yml. Call Read before editing.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:27Z)**_
+
+Baza działa: pgvector 0.8.1, pg_trgm i trzy tabele. Teraz projekt Pythona.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:35Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```toml
+[project]
+name = "[REDACTED:generic-credential-uri]"
+version = "0.1.0"
+description = "Lokalny asystent RAG nad PDF-ami: pgvector + Ollama + LangChain"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "langchain-community>=0.3",
+    "langchain-ollama>=0.3",
+    "langchain-text-splitters>=0.3",
+    "pgvector>=0.4",
+    "psycopg[binary,pool]>=3.2",
+    "pydantic-settings>=2.6",
+    "pymupdf>=1.25",
+]
+
+[project.scripts]
+[REDACTED:generic-credential-uri]-ingest = "[REDACTED:generic-credential-uri].ingest.cli:main"
+
+[dependency-groups]
+dev = ["ruff>=0.8"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.10"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\pyproject.toml (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:35Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```example
+# Skopiuj do .env i dostosuj. Wszystkie wartości mają domyślne odpowiedniki w src/[REDACTED:generic-credential-uri]/config.py.
+DATABASE_URL=postgresql://[REDACTED:generic-credential-uri]:[REDACTED:generic-credential-uri]@localhost:5432/[REDACTED:generic-credential-uri]
+OLLAMA_BASE_URL=http://localhost:11434
+
+# Modele Ollama, bez własnych Modelfiles.
+CHAT_MODEL=qwen2.5:1.5b
+EMBED_MODEL=bge-m3
+# Musi zgadzać się z vector(N) w [REDACTED:generic-credential-uri]/db/init.sql. Zmiana modelu = nowy schemat + pełny re-ingest.
+EMBED_DIM=1024
+EMBED_BATCH_SIZE=32
+
+# Ingest
+PDF_DIR=../../data/pdfs
+CHUNK_SIZE=1000
+CHUNK_OVERLAP=150
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\.env.example (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:44Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Create package skeleton and install deps with uv
+
+`printf '.venv/\n__pycache__/\n*.egg-info/\n' >> .gitignore && mkdir -p [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest && cd [REDACTED:generic-credential-uri]/backend && touch src/[REDACTED:generic-credential-uri]/__init__.py src/[REDACTED:generic-credential-uri]/ingest/__init__.py && uv sync 2>&1 | tail -5`
+
+```text
+ + uuid-utils==0.20.0
+ + websockets==17.4
+ + xxhash==4.1.0
+ + yarl==1.25.1
+ + zstandard==0.26.0
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:45Z)**_
+
+Context7 ma wyczerpany limit, więc API bibliotek sprawdzam bezpośrednio w zainstalowanych wersjach.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:27:56Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Inspect installed library versions and APIs
+
+```bash
+uv pip list 2>/dev/null | grep -iE "langchain|pymupdf|psycopg|pgvector|pydantic-settings|numpy" && uv run python -c "
+import inspect
+from langchain_community.document_loaders import PyMuPDFLoader
+print(inspect.signature(PyMuPDFLoader.__init__))
+from langchain_ollama import OllamaEmbeddings
+print([f for f in OllamaEmbeddings.model_fields])
+import pgvector.psycopg as p; print([n for n in dir(p) if 'regist' in n])
+"
+```
+
+```text
+langchain-classic        1.1.0
+langchain-community      0.4.2
+langchain-core           1.9.2
+langchain-ollama         1.2.0
+langchain-protocol       0.0.22
+langchain-text-splitters 1.2.0
+numpy                    2.5.5
+pgvector                 0.5.1
+psycopg                  3.3.10
+psycopg-binary           3.3.10
+psycopg-pool             3.3.4
+pydantic-settings        2.16.4
+pymupdf                  2.2
+pymupdf-layout           2.2
+pymupdf4llm              2.2
+<string>:3: DeprecationWarning: `langchain-community` is being sunset and is no longer actively maintained. See https://github.com/langchain-ai/langchain-community/issues/674 for details and migration guidance toward standalone integration packages.
+(self, file_path: Union[str, pathlib.PurePath], *, password: Optional[str] = None, mode: Literal['single', 'page'] = 'page', pages_delimiter: str = '\n\x0c', extract_images: bool = False, images_parser: Optional[langchain_community.document_loaders.parsers.images.BaseImageBlobParser] = None, images_inner_format: Literal['text', 'markdown-img', 'html-img'] = 'text', extract_tables: Optional[Literal['csv', 'markdown', 'html']] = None, headers: Optional[dict] = None, extract_tables_settings: Optional[dict[str, Any]] = None, **kwargs: Any) -> None
+['model', 'dimensions', 'validate_model_on_init', 'base_url', 'client_kwargs', 'async_client_kwargs', 'sync_client_kwargs', 'mirostat', 'mirostat_eta', 'mirostat_tau', 'num_ctx', 'num_gpu', 'keep_alive', 'num_thread', 'repeat_last_n', 'repeat_penalty', 'temperature', 'stop', 'tfs_z', 'top_k', 'top_p']
+['register', 'register_vector', 'register_vector_async']
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:02Z)**_
+
+<think><details><summary>Thought Process</summary>
+`langchain-community` jest wygaszany, a `PyMuPDFLoader` to tylko nakładka na `pymupdf`, więc wczytam strony bezpośrednio przez `pymupdf` do `Document` z `langchain-core`. Dzielenie tekstu i embeddingi zostają w LangChain.
+
+</details></think>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:06Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Swap community dep, inspect sample PDF via pymupdf
+
+```bash
+uv remove langchain-community 2>&1 | tail -1 && uv add "langchain-core>=1.0" 2>&1 | tail -1 && uv run python -c "
+import pymupdf, inspect; print(pymupdf.__version__, pymupdf.VersionBind)
+d = pymupdf.open(r'../../Lokalny i hybrydowy asystent AI - Slidev.pdf'); print(d.page_count, d.metadata)
+print(repr(d[3].get_text('text', sort=True)[:300]))
+"
+```
+
+```text
+ - yarl==1.25.1
+ ~ [REDACTED:generic-credential-uri]==0.1.0 (from file:///C:/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/backend)
+2.2 2.2
+259 {'format': 'PDF 1.4', 'title': 'Lokalny i hybrydowy asystent AI - Slidev', 'author': '', 'subject': '', 'keywords': '', 'creator': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'producer': 'Skia/PDF m158', 'creationDate': "D:20261209121554+00'00'", 'modDate': "D:20261209121554+00'00'", 'trapped': '', 'encryption': None}
+'Uczestnik\n\nczyli "Ty"\n\n\nKilka szybkich pyta�:\n\n   Twoje codzienne obowi�zki?\n\n   Technologie i background?\n\n   Poprzednie do�wiadczenie?\n\n   Twoje cele na to szkolenie?\n\n   Okre�lone obszary lub tematy?'
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:09Z)**_
+
+Polskie znaki wyświetlają się jako `�`. Sprawdzam, czy to tylko kodowanie konsoli, czy PDF faktycznie nie ma mapowania znaków.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:12Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check non-ASCII code points in extracted text
+
+```bash
+PYTHONIOENCODING=utf-8 uv run python -c "
+import pymupdf
+d = pymupdf.open(r'../../Lokalny i hybrydowy asystent AI - Slidev.pdf')
+t = d[3].get_text('text', sort=True)
+print(sorted({hex(ord(c)) for c in t if ord(c) > 127}))
+print(t[:120])
+empty = sum(1 for p in d if not p.get_text().strip()); print('pustych stron:', empty, '/', d.page_count)
+print(sum(len(p.get_text()) for p in d), 'znaków')
+"
+```
+
+```text
+['0x105', '0x144', '0x15b']
+Uczestnik
+
+czyli "Ty"
+
+
+Kilka szybkich pytań:
+
+   Twoje codzienne obowiązki?
+
+   Technologie i background?
+
+   Poprzedni
+pustych stron: 0 / 259
+166106 znaków
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:14Z)**_
+
+To było tylko kodowanie konsoli: tekst ma poprawne `ą ń ś`. Slajdy (259 stron, ~166 tys. znaków) posłużą jako dane testowe. Piszę moduły.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:27Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Konfiguracja z .env / zmiennych środowiskowych (docs/[REDACTED:generic-credential-uri]-architecture.md, sekcja 11)."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    database_url: str = "postgresql://[REDACTED:generic-credential-uri]:[REDACTED:generic-credential-uri]@localhost:5432/[REDACTED:generic-credential-uri]"
+    ollama_base_url: str = "http://localhost:11434"
+
+    chat_model: str = "qwen2.5:1.5b"
+    embed_model: str = "bge-m3"
+    embed_dim: int = 1024
+    embed_batch_size: int = Field(32, ge=1)
+
+    pdf_dir: Path = Path("../../data/pdfs")
+    chunk_size: int = Field(1000, ge=100)
+    chunk_overlap: int = Field(150, ge=0)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\config.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:27Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Połączenia z Postgresem (pgvector)."""
+
+import psycopg
+from pgvector.psycopg import register_vector
+
+from [REDACTED:generic-credential-uri].config import get_settings
+
+
+def connect() -> psycopg.Connection:
+    """Synchroniczne połączenie z zarejestrowanym typem `vector` (dla CLI)."""
+    conn = psycopg.connect(get_settings().database_url)
+    register_vector(conn)
+    return conn
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\db.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:27Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Wczytywanie PDF-ów: jedna strona = jeden Document, z czystym tekstem i metadanymi."""
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import pymupdf
+from langchain_core.documents import Document
+
+_HYPHEN_BREAK = re.compile(r"(\w)-\n(\w)")  # "przy-\nkład" -> "przykład"
+_SPACES = re.compile(r"[ \t ]+")
+_MANY_NEWLINES = re.compile(r"\n{3,}")
+
+
+@dataclass
+class LoadedPdf:
+    pages: list[Document]  # tylko strony z tekstem
+    page_count: int
+    title: str | None
+    empty_pages: list[int]  # numery stron (od 1) bez warstwy tekstowej
+
+
+def clean_text(text: str) -> str:
+    text = text.replace("\x00", "")  # Postgres nie przyjmie NUL w kolumnie text
+    text = _HYPHEN_BREAK.sub(r"\1\2", text)
+    text = _SPACES.sub(" ", text)
+    text = "\n".join(line.strip() for line in text.splitlines())
+    text = _MANY_NEWLINES.sub("\n\n", text)
+    return text.strip()
+
+
+def load_pdf(path: Path) -> LoadedPdf:
+    pages: list[Document] = []
+    empty: list[int] = []
+    with pymupdf.open(path) as doc:
+        title = (doc.metadata or {}).get("title") or None
+        for index, page in enumerate(doc):
+            text = clean_text(page.get_text("text", sort=True))
+            if not text:
+                empty.append(index + 1)
+                continue
+            pages.append(Document(page_content=text, metadata={"page": index + 1}))
+        return LoadedPdf(pages=pages, page_count=doc.page_count, title=title, empty_pages=empty)
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\ingest\loader.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:27Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Podział stron na f[REDACTED:generic-credential-uri]menty. F[REDACTED:generic-credential-uri]ment nigdy nie przekracza granicy strony (dokładne cytowanie)."""
+
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+
+def split_pages(pages: list[Document], chunk_size: int, chunk_overlap: int) -> list[Document]:
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", " ", ""],
+    )
+    # split_documents dzieli każdą stronę osobno i kopiuje jej metadane (page) do f[REDACTED:generic-credential-uri]mentów.
+    chunks = splitter.split_documents(pages)
+    for index, chunk in enumerate(chunks):
+        chunk.metadata["chunk_index"] = index
+    return chunks
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\ingest\chunking.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:28:34Z)**_
+
+Teraz rdzeń ingestu: skan, plan zmian według hashy i zapis transakcyjny.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:29:08Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Przyrostowe indeksowanie folderu PDF (docs/[REDACTED:generic-credential-uri]-architecture.md, sekcja 4).
+
+Plan zmian liczony jest z SHA-256 pliku względem tabeli `documents`:
+nowy -> indeksuj, inny hash -> podmień, brak pliku -> usuń, bez zmian -> pomiń.
+Embeddingi liczone są PRZED transakcją; podmiana dokumentu to jedna transakcja,
+więc błąd w trakcie zostawia w bazie poprzednią wersję.
+"""
+
+import hashlib
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from uuid import UUID
+
+import numpy as np
+import psycopg
+from langchain_core.embeddings import Embeddings
+from psycopg.types.json import Jsonb
+
+from [REDACTED:generic-credential-uri].config import Settings
+from [REDACTED:generic-credential-uri].ingest.chunking import split_pages
+from [REDACTED:generic-credential-uri].ingest.loader import load_pdf
+
+
+@dataclass(frozen=True)
+class PdfFile:
+    path: Path
+    source_path: str  # względna, z "/" niezależnie od systemu
+    filename: str
+    category: str | None
+    sha256: str
+
+
+@dataclass(frozen=True)
+class StoredDocument:
+    id: UUID
+    source_path: str
+    sha256: str
+
+
+@dataclass
+class IngestPlan:
+    new: list[PdfFile] = field(default_factory=list)
+    changed: list[tuple[PdfFile, StoredDocument]] = field(default_factory=list)
+    deleted: list[StoredDocument] = field(default_factory=list)
+    unchanged: list[PdfFile] = field(default_factory=list)
+
+    @property
+    def has_work(self) -> bool:
+        return bool(self.new or self.changed or self.deleted)
+
+
+@dataclass
+class IndexResult:
+    chunks: int
+    pages: int
+    empty_pages: list[int]
+    seconds: float
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def scan(root: Path) -> list[PdfFile]:
+    files = []
+    for path in sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".pdf"):
+        rel = path.relative_to(root)
+        files.append(
+            PdfFile(
+                path=path,
+                source_path=rel.as_posix(),
+                filename=path.name,
+                category=rel.parts[0] if len(rel.parts) > 1 else None,
+                sha256=sha256_file(path),
+            )
+        )
+    return files
+
+
+def load_stored(conn: psycopg.Connection) -> dict[str, StoredDocument]:
+    rows = conn.execute("SELECT id, source_path, sha256 FROM documents").fetchall()
+    return {r[1]: StoredDocument(id=r[0], source_path=r[1], sha256=r[2]) for r in rows}
+
+
+def make_plan(files: list[PdfFile], stored: dict[str, StoredDocument], force: bool = False) -> IngestPlan:
+    plan = IngestPlan()
+    on_disk = {f.source_path for f in files}
+    for f in files:
+        old = stored.get(f.source_path)
+        if old is None:
+            plan.new.append(f)
+        elif force or old.sha256 != f.sha256:
+            plan.changed.append((f, old))
+        else:
+            plan.unchanged.append(f)
+    plan.deleted = [d for path, d in stored.items() if path not in on_disk]
+    return plan
+
+
+def embed_texts(embeddings: Embeddings, texts: list[str], batch_size: int, dim: int) -> list[np.ndarray]:
+    vectors: list[np.ndarray] = []
+    for start in range(0, len(texts), batch_size):
+        for v in embeddings.embed_documents(texts[start : start + batch_size]):
+            if len(v) != dim:
+                raise ValueError(
+                    f"Model embeddingów zwrócił wektor {len(v)}-wymiarowy, schemat oczekuje {dim} (EMBED_DIM)."
+                )
+            vectors.append(np.asarray(v, dtype=np.float32))
+    return vectors
+
+
+def check_embeddings(embeddings: Embeddings, dim: int) -> None:
+    """Szybki test przed startem: czy Ollama odpowiada i czy wymiar zgadza się ze schematem."""
+    embed_texts(embeddings, ["test"], batch_size=1, dim=dim)
+
+
+def index_file(
+    conn: psycopg.Connection,
+    embeddings: Embeddings,
+    settings: Settings,
+    pdf: PdfFile,
+    replace: StoredDocument | None = None,
+) -> IndexResult:
+    started = time.perf_counter()
+    loaded = load_pdf(pdf.path)
+    chunks = split_pages(loaded.pages, settings.chunk_size, settings.chunk_overlap)
+    vectors = embed_texts(
+        embeddings, [c.page_content for c in chunks], settings.embed_batch_size, settings.embed_dim
+    )
+
+    doc_meta: dict = {}
+    if loaded.empty_pages:
+        doc_meta["empty_pages"] = loaded.empty_pages
+    if not chunks:
+        doc_meta["warnings"] = ["no_text"]  # np. skan bez OCR; zapisujemy, żeby kolejny ingest go pominął
+
+    chunk_meta = {
+        "source": pdf.source_path,
+        "filename": pdf.filename,
+        "category": pdf.category,
+        "title": loaded.title,
+    }
+
+    with conn.transaction():
+        if replace is not None:
+            conn.execute("DELETE FROM documents WHERE id = %s", (replace.id,))
+        (doc_id,) = conn.execute(
+            """
+            INSERT INTO documents (source_path, filename, category, title, sha256, page_count, metadata)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                pdf.source_path,
+                pdf.filename,
+                pdf.category,
+                loaded.title,
+                pdf.sha256,
+                loaded.page_count,
+                Jsonb(doc_meta),
+            ),
+        ).fetchone()
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO chunks (document_id, chunk_index, page, content, embedding, metadata)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (
+                        doc_id,
+                        c.metadata["chunk_index"],
+                        c.metadata["page"],
+                        c.page_content,
+                        vec,
+                        Jsonb(chunk_meta),
+                    )
+                    for c, vec in zip(chunks, vectors, strict=True)
+                ],
+            )
+
+    return IndexResult(
+        chunks=len(chunks),
+        pages=loaded.page_count,
+        empty_pages=loaded.empty_pages,
+        seconds=time.perf_counter() - started,
+    )
+
+
+def delete_document(conn: psycopg.Connection, doc: StoredDocument) -> None:
+    with conn.transaction():
+        conn.execute("DELETE FROM documents WHERE id = %s", (doc.id,))
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\ingest\indexer.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:29:08Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\db.py has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:29:08Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""[REDACTED:generic-credential-uri]-ingest: przyrostowe indeksowanie folderu PDF.
+
+    uv run [REDACTED:generic-credential-uri]-ingest                    # katalog z PDF_DIR (.env)
+    uv run [REDACTED:generic-credential-uri]-ingest ../../data/pdfs    # jawny katalog
+    uv run [REDACTED:generic-credential-uri]-ingest --dry-run          # tylko pokaż plan zmian
+    uv run [REDACTED:generic-credential-uri]-ingest --force            # zaindeksuj ponownie wszystko
+"""
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+from langchain_ollama import OllamaEmbeddings
+
+from [REDACTED:generic-credential-uri].config import get_settings
+from [REDACTED:generic-credential-uri].db import connect
+from [REDACTED:generic-credential-uri].ingest.indexer import (
+    IngestPlan,
+    check_embeddings,
+    delete_document,
+    index_file,
+    load_stored,
+    make_plan,
+    scan,
+)
+
+# Blokada na poziomie bazy: dwa równoległe ingesty mogłyby podwoić dokument.
+_LOCK_KEY = "[REDACTED:generic-credential-uri]-ingest"
+
+
+def _print_plan(plan: IngestPlan) -> None:
+    print(
+        f"Plan: nowe {len(plan.new)}, zmienione {len(plan.changed)}, "
+        f"usunięte {len(plan.deleted)}, bez zmian {len(plan.unchanged)}"
+    )
+    for f in plan.new:
+        print(f"  + {f.source_path}")
+    for f, _ in plan.changed:
+        print(f"  ~ {f.source_path}")
+    for d in plan.deleted:
+        print(f"  - {d.source_path}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    settings = get_settings()
+    parser = argparse.ArgumentParser(prog="[REDACTED:generic-credential-uri]-ingest", description="Indeksowanie PDF-ów do pgvector.")
+    parser.add_argument("pdf_dir", nargs="?", type=Path, default=settings.pdf_dir, help="katalog z PDF-ami")
+    parser.add_argument("--dry-run", action="store_true", help="pokaż plan zmian bez zapisu")
+    parser.add_argument("--force", action="store_true", help="zaindeksuj ponownie także niezmienione pliki")
+    args = parser.parse_args(argv)
+
+    root: Path = args.pdf_dir.resolve()
+    if not root.is_dir():
+        print(f"Błąd: katalog {root} nie istnieje.", file=sys.stderr)
+        return 2
+
+    started = time.perf_counter()
+    with connect() as conn:
+        (locked,) = conn.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (_LOCK_KEY,)).fetchone()
+        if not locked:
+            print("Błąd: inny [REDACTED:generic-credential-uri]-ingest już działa.", file=sys.stderr)
+            return 3
+
+        print(f"Katalog: {root}")
+        plan = make_plan(scan(root), load_stored(conn), force=args.force)
+        _print_plan(plan)
+        if args.dry_run or not plan.has_work:
+            return 0
+
+        embeddings = OllamaEmbeddings(model=settings.embed_model, base_url=settings.ollama_base_url)
+        try:
+            check_embeddings(embeddings, settings.embed_dim)
+        except Exception as exc:  # noqa: BLE001 - komunikat dla użytkownika zamiast stack trace
+            print(
+                f"Błąd: model embeddingów '{settings.embed_model}' pod {settings.ollama_base_url} "
+                f"niedostępny lub niezgodny: {exc}",
+                file=sys.stderr,
+            )
+            return 4
+
+        errors: list[str] = []
+        total_chunks = 0
+
+        for doc in plan.deleted:
+            delete_document(conn, doc)
+            print(f"  usunięto  {doc.source_path}")
+
+        work = [(f, None) for f in plan.new] + plan.changed
+        for i, (pdf, old) in enumerate(work, start=1):
+            prefix = f"  [{i}/{len(work)}] {pdf.source_path}"
+            try:
+                result = index_file(conn, embeddings, settings, pdf, replace=old)
+            except Exception as exc:  # noqa: BLE001 - błąd jednego pliku nie przerywa całości (FR-6)
+                errors.append(f"{pdf.source_path}: {exc}")
+                print(f"{prefix}: BŁĄD {exc}")
+                continue
+            total_chunks += result.chunks
+            note = ""
+            if result.chunks == 0:
+                note = "  (UWAGA: brak warstwy tekstowej, pominięto)"
+            elif result.empty_pages:
+                note = f"  (puste strony: {len(result.empty_pages)})"
+            print(
+                f"{prefix}: {result.pages} str., {result.chunks} f[REDACTED:generic-credential-uri]m., {result.seconds:.1f} s{note}"
+            )
+
+    elapsed = time.perf_counter() - started
+    indexed = len(work) - len(errors)
+    print(
+        f"Gotowe w {elapsed:.1f} s: zaindeksowano {indexed}, f[REDACTED:generic-credential-uri]mentów {total_chunks}, "
+        f"usunięto {len(plan.deleted)}, błędów {len(errors)}"
+    )
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\ingest\cli.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:29:10Z)**_
+
+Kopiuję slajdy jako dane testowe i uruchamiam ruff oraz dry-run.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:30:06Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Copy sample PDF, lint, run ingest dry-run
+
+`cd /c/Projects/sages-local-models-1226 && mkdir -p data/pdfs/szkolenie && cp "Lokalny i hybrydowy asystent AI - Slidev.pdf" data/pdfs/szkolenie/slajdy.pdf && cd [REDACTED:generic-credential-uri]/backend && uv sync --group dev 2>&1 | tail -1 && uv run ruff check src && uv run ruff format --check src; uv run [REDACTED:generic-credential-uri]-ingest --dry-run`
+
+```text
+Audited 55 packages in 3ms
+E501 Line too long (111 > 110)
+   --> src\[REDACTED:generic-credential-uri]\ingest\indexer.py:111:111
+    |
+109 |             if len(v) != dim:
+110 |                 raise ValueError(
+111 |                     f"Model embeddingów zwrócił wektor {len(v)}-wymiarowy, schemat oczekuje {dim} (EMBED_DIM)."
+    |                                                                                                               ^
+112 |                 )
+113 |             vectors.append(np.asarray(v, dtype=np.float32))
+    |
+
+Found 1 error.
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 1, zmienione 0, usunięte 0, bez zmian 0
+  + szkolenie/slajdy.pdf
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:30:46Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Fix lint, format, run full ingest
+
+`sed -i 's/f"Model embeddingów zwrócił wektor {len(v)}-wymiarowy, schemat oczekuje {dim} (EMBED_DIM)."/f"Model embeddingów zwrócił wektor {len(v)}-wym., schemat oczekuje {dim} (EMBED_DIM)."/' src/[REDACTED:generic-credential-uri]/ingest/indexer.py && uv run ruff format src && uv run ruff check src && uv run [REDACTED:generic-credential-uri]-ingest; echo "exit=$?"`
+
+```text
+1 file reformatted, 7 files left unchanged
+All checks passed!
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 1, zmienione 0, usunięte 0, bez zmian 0
+  + szkolenie/slajdy.pdf
+  [1/1] szkolenie/slajdy.pdf: 259 str., 274 f[REDACTED:generic-credential-uri]m., 32.8 s
+Gotowe w 34.2 s: zaindeksowano 1, f[REDACTED:generic-credential-uri]mentów 274, usunięto 0, błędów 0
+exit=0
+[This command modified 2 files you've previously read: src\[REDACTED:generic-credential-uri]\ingest\indexer.py, src\[REDACTED:generic-credential-uri]\ingest\cli.py. Call Read before editing.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:30:49Z)**_
+
+Pierwszy ingest się udał: 259 stron, 274 f[REDACTED:generic-credential-uri]menty, 33 s. Teraz sprawdzam idempotencję, podmianę pliku, usunięcie, PDF bez tekstu i plik w katalogu głównym (bez kategorii).
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:09Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Test idempotency, replace, delete, empty PDF
+
+```bash
+echo "== 2. przebieg bez zmian" && uv run [REDACTED:generic-credential-uri]-ingest && uv run python - <<'EOF'
+import pymupdf
+d = pymupdf.open(); p = d.new_page(); p.insert_text((72, 72), "Cena biletu miesiecznego w Krakowie wynosi 110 zl.\nBilet mozna kupic w aplikacji."); d.save("../../data/pdfs/cennik.pdf")
+d = pymupdf.open(); p = d.new_page(); p.draw_rect(pymupdf.Rect(50, 50, 200, 200), color=(0, 0, 0)); d.save("../../data/pdfs/szkolenie/skan.pdf")
+EOF
+echo "== 3. dwa nowe pliki (tekst w katalogu głównym + 'skan' bez tekstu)" && uv run [REDACTED:generic-credential-uri]-ingest
+echo "== 4. podmiana cennik.pdf" && uv run python -c "
+import pymupdf; d = pymupdf.open(); p = d.new_page(); p.insert_text((72,72), 'Cena biletu miesiecznego wynosi teraz 120 zl.'); d.save('../../data/pdfs/cennik.pdf')" && uv run [REDACTED:generic-credential-uri]-ingest
+echo "== 5. usunięcie skan.pdf" && rm ../../data/pdfs/szkolenie/skan.pdf && uv run [REDACTED:generic-credential-uri]-ingest
+echo "== 6. 3. przebieg bez zmian" && uv run [REDACTED:generic-credential-uri]-ingest
+```
+
+```text
+== 2. przebieg bez zmian
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 0, zmienione 0, usunięte 0, bez zmian 1
+== 3. dwa nowe pliki (tekst w katalogu głównym + 'skan' bez tekstu)
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 2, zmienione 0, usunięte 0, bez zmian 1
+  + cennik.pdf
+  + szkolenie/skan.pdf
+  [1/2] cennik.pdf: 1 str., 1 f[REDACTED:generic-credential-uri]m., 0.2 s
+  [2/2] szkolenie/skan.pdf: 1 str., 0 f[REDACTED:generic-credential-uri]m., 0.0 s  (UWAGA: brak warstwy tekstowej, pominięto)
+Gotowe w 0.9 s: zaindeksowano 2, f[REDACTED:generic-credential-uri]mentów 1, usunięto 0, błędów 0
+== 4. podmiana cennik.pdf
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 0, zmienione 1, usunięte 0, bez zmian 2
+  ~ cennik.pdf
+  [1/1] cennik.pdf: 1 str., 1 f[REDACTED:generic-credential-uri]m., 0.3 s
+Gotowe w 1.0 s: zaindeksowano 1, f[REDACTED:generic-credential-uri]mentów 1, usunięto 0, błędów 0
+== 5. usunięcie skan.pdf
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 0, zmienione 0, usunięte 1, bez zmian 2
+  - szkolenie/skan.pdf
+  usunięto  szkolenie/skan.pdf
+Gotowe w 0.6 s: zaindeksowano 0, f[REDACTED:generic-credential-uri]mentów 0, usunięto 1, błędów 0
+== 6. 3. przebieg bez zmian
+Katalog: C:\Projects\sages-local-models-1226\data\pdfs
+Plan: nowe 0, zmienione 0, usunięte 0, bez zmian 2
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:10Z)**_
+
+Wszystkie scenariusze przeszły. Na koniec sprawdzam zawartość bazy i czy wyszukiwanie wektorowe oraz trigramowe zwraca sensowne wyniki.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:19Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Inspect DB contents and sanity-check search
+
+```bash
+docker exec [REDACTED:generic-credential-uri]-pgvector psql -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] -c "select source_path, category, page_count, metadata, (select count(*) from chunks c where c.document_id=d.id) chunks from documents d" -c "select min(length(content)), avg(length(content))::int, max(length(content)), count(distinct page) from chunks" && PYTHONIOENCODING=utf-8 uv run python - <<'EOF'
+from langchain_ollama import OllamaEmbeddings
+import numpy as np
+from [REDACTED:generic-credential-uri].db import connect
+q = "Jak uruchomić Ollamę w Dockerze?"
+v = np.array(OllamaEmbeddings(model="bge-m3").embed_query(q), dtype=np.float32)
+with connect() as c:
+    print("WEKTOR:", q)
+    for r in c.execute("select metadata->>'source', page, round((1-(embedding<=>%s))::numeric,3), left(replace(content,E'\n',' '),90) from chunks order by embedding <=> %s limit 3", (v, v)):
+        print("  ", r)
+    q2 = "ile kosztuje bilet"
+    print("TRIGRAM:", q2)
+    for r in c.execute("select metadata->>'source', page, round(word_similarity(%s, content)::numeric,3), left(replace(content,E'\n',' '),90) from chunks where %s <%% content order by word_similarity(%s, content) desc limit 3", (q2, q2, q2)):
+        print("  ", r)
+EOF
+```
+
+```text
+     source_path      | category  | page_count | metadata | chunks 
+----------------------+-----------+------------+----------+--------
+ szkolenie/slajdy.pdf | szkolenie |        259 | {}       |    274
+ cennik.pdf           |           |          1 | {}       |      1
+(2 rows)
+
+ min | avg | max | count 
+-----+-----+-----+-------
+  29 | 589 | 998 |   259
+(1 row)
+
+WEKTOR: Jak uruchomić Ollamę w Dockerze?
+   ('szkolenie/slajdy.pdf', 11, Decimal('0.606'), 'Ten sam serwer w Docker Compose  compose.yaml  services: ollama: image: ollama/ollama:late')
+   ('szkolenie/slajdy.pdf', 24, Decimal('0.588'), 'Lab 7: zanim zainstalujesz, sprawdź, co już działa  Po zalogowaniu na serwer przez SSH:  u')
+   ('szkolenie/slajdy.pdf', 121, Decimal('0.559'), 'Lab 39: izolacja w Docker Compose Ollama i PostgreSQL nie mają portów wystawionych na hośc')
+TRIGRAM: ile kosztuje bilet
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:24Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check trigram similarity scores for test query
+
+`docker exec [REDACTED:generic-credential-uri]-pgvector psql -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] -c "select round(word_similarity('ile kosztuje bilet', content)::numeric,3) full_q, round(word_similarity('bilet', content)::numeric,3) one_word, current_setting('pg_trgm.word_similarity_threshold') thr from chunks where metadata->>'source'='cennik.pdf'"`
+
+```text
+ full_q | one_word | thr 
+--------+----------+-----
+  0.278 |    0.833 | 0.6
+(1 row)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:28Z)**_
+
+<think><details><summary>Thought Process</summary>
+Gałąź trigramowa nie znajduje `cennik.pdf` przy zapytaniu z kilku słów (podobieństwo 0.278 wobec progu 0.6, choć dla samego „bilet” wynosi 0.833), co potwierdza ryzyko z architektury; zajmę się tym w etapie 2. Teraz aktualizuję dokumentację: `bge-m3` zamiast `embed`, nowa nazwa kontenera i loader bez `langchain-community`.
+
+</details></think>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:30Z)**_
+
+<tool-use data-tool-type="search" data-tool-name="Grep"><details>
+<summary>Tool use: **Grep**</summary>
+ path `./docs` pattern `embed\b|`embed`|PyMuPDFLoader|EMBED_MODEL|embed\.Modelfile|pgvector/pgvector:pg17|init\.sql:/`
+
+```text
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md:18:        OLL["Ollama :11434<br/>qwen2.5:1.5b, embed (bge-m3)"]
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md:37:| **Ollama** | kontener z [docker-compose.yml](../docker-compose.yml) | Generowanie (`qwen2.5:1.5b`) i embeddingi (`embed` = bge-m3, `num_ctx 8192`). |
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md:38:| **pgvector** | `pgvector/pgvector:pg17` | Dokumenty, chunki z wektorami, indeksy HNSW / trigram / JSONB, wątki, checkpointy LangGraph. |
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md:39:| **[REDACTED:generic-credential-uri]-ingest** | Python, LangChain (`PyMuPDFLoader`, `RecursiveCharacterTextSplitter`, `OllamaEmbeddings`) | Przyrostowe indeksowanie folderu PDF. |
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md:78:    E --> E1[PyMuPDFLoader: strony + metadane]
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md:250:EMBED_MODEL=embed
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:11:| Embeddingi | `embed` (bge-m3, 1024 wym., `num_ctx 8192`) z [modelfiles/embed.Modelfile](../modelfiles/embed.Modelfile) |
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:12:| PDF | Tekstowe, `PyMuPDFLoader` (strona = dokument z metadanymi) |
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:27:PDF folder → │ ollama (qwen2.5:1.5b, embed)           │
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:63:    image: pgvector/pgvector:pg17       # pgvector >= 0.8 (iterative index scans)
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:68:      - ./[REDACTED:generic-credential-uri]/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:121:3. `PyMuPDFLoader` → strony; czyszczenie (łączenie dzielenia wyrazów `-\n`, białe znaki, puste strony).
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-plan.md:123:5. `OllamaEmbeddings(model="embed")` partiami (np. 32), zapis jedną transakcją na dokument.
+c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-spec.md:98:1. `docker compose up -d` uruchamia Ollamę (z modelami `qwen2.5:1.5b`, `embed`) i pgvector ze schematem.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:39Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Update docs for bge-m3 and pymupdf loader
+
+```bash
+cd /c/Projects/sages-local-models-1226/docs && sed -i \
+ -e 's|qwen2.5:1.5b, embed (bge-m3)|qwen2.5:1.5b, bge-m3|' \
+ -e 's|embeddingi (`embed` = bge-m3, `num_ctx 8192`)|embeddingi (`bge-m3`, domyślne parametry, bez własnych Modelfiles)|' \
+ -e 's|`pgvector/pgvector:pg17`|`pgvector/pgvector:0.8.1-pg17` (kontener `[REDACTED:generic-credential-uri]-pgvector`)|' \
+ -e 's|LangChain (`PyMuPDFLoader`, `RecursiveCharacterTextSplitter`, `OllamaEmbeddings`)|`pymupdf` → `Document` z langchain-core, `RecursiveCharacterTextSplitter`, `OllamaEmbeddings`|' \
+ -e 's|E1\[PyMuPDFLoader: strony + metadane\]|E1[pymupdf: strony + metadane]|' \
+ -e 's|^EMBED_MODEL=embed$|EMBED_MODEL=bge-m3|' [REDACTED:generic-credential-uri]-architecture.md && sed -i \
+ -e 's#| Embeddingi | `embed` (bge-m3, 1024 wym., `num_ctx 8192`) z \[modelfiles/embed.Modelfile\](../modelfiles/embed.Modelfile) |#| Embeddingi | `bge-m3` bezpośrednio z Ollamy (1024 wym., domyślne parametry, bez własnych Modelfiles) |#' \
+ -e 's#| PDF | Tekstowe, `PyMuPDFLoader` (strona = dokument z metadanymi) |#| PDF | Tekstowe, `pymupdf` bezpośrednio (strona = `Document` z metadanymi); `langchain-community` jest wygaszany |#' \
+ -e 's|ollama (qwen2.5:1.5b, embed)           │|ollama (qwen2.5:1.5b, bge-m3)          │|' \
+ -e 's|image: pgvector/pgvector:pg17       # pgvector >= 0.8 (iterative index scans)|image: pgvector/pgvector:0.8.1-pg17  # pgvector >= 0.8 (iterative index scans)|' \
+ -e 's|3. `PyMuPDFLoader` → strony;|3. `pymupdf` → strony;|' \
+ -e 's|`OllamaEmbeddings(model="embed")`|`OllamaEmbeddings(model="bge-m3")`|' [REDACTED:generic-credential-uri]-plan.md && sed -i \
+ -e 's|(z modelami `qwen2.5:1.5b`, `embed`)|(z modelami `qwen2.5:1.5b`, `bge-m3`)|' [REDACTED:generic-credential-uri]-spec.md && grep -n 'embed`\|PyMuPDFLoader\|pg17' [REDACTED:generic-credential-uri]-*.md
+```
+
+```text
+[REDACTED:generic-credential-uri]-architecture.md:38:| **pgvector** | `pgvector/pgvector:0.8.1-pg17` (kontener `[REDACTED:generic-credential-uri]-pgvector`) | Dokumenty, chunki z wektorami, indeksy HNSW / trigram / JSONB, wątki, checkpointy LangGraph. |
+[REDACTED:generic-credential-uri]-plan.md:28:  [REDACTED:generic-credential-uri]-ingest │ pgvector (pg17 + vector + pg_trgm)     │
+[REDACTED:generic-credential-uri]-plan.md:63:    image: pgvector/pgvector:0.8.1-pg17  # pgvector >= 0.8 (iterative index scans)
+[This command modified 3 files you've previously read: [REDACTED:generic-credential-uri]-plan.md, [REDACTED:generic-credential-uri]-spec.md, [REDACTED:generic-credential-uri]-architecture.md. Call Read before editing.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:40Z)**_
+
+Dokumentacja zaktualizowana. Dodaję krótki README z instrukcją uruchomienia etapu 1.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:47Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+````markdown
+# RAG: lokalny asystent nad PDF-ami
+
+Dokumentacja: [specyfikacja](../docs/[REDACTED:generic-credential-uri]-spec.md) · [architektura](../docs/[REDACTED:generic-credential-uri]-architecture.md) · [plan](../docs/[REDACTED:generic-credential-uri]-plan.md)
+
+## Etap 1: infra + ingest
+
+```bash
+# 1. Infra: Ollama + Postgres/pgvector (schemat z [REDACTED:generic-credential-uri]/db/init.sql przy pierwszym starcie)
+docker compose up -d ollama pgvector
+docker exec ollama ollama pull bge-m3        # embeddingi
+docker exec ollama ollama pull qwen2.5:1.5b  # czat (etapy 3+)
+
+# 2. Backend
+cd [REDACTED:generic-credential-uri]/backend
+cp .env.example .env    # opcjonalnie, domyślne wartości działają lokalnie
+uv sync
+
+# 3. PDF-y: data/pdfs/<kategoria>/*.pdf (podfolder = kategoria, pliki w katalogu głównym bez kategorii)
+uv run [REDACTED:generic-credential-uri]-ingest --dry-run   # plan zmian
+uv run [REDACTED:generic-credential-uri]-ingest             # indeksowanie przyrostowe (SHA-256)
+uv run [REDACTED:generic-credential-uri]-ingest --force     # ponownie wszystko
+```
+
+Kody wyjścia `[REDACTED:generic-credential-uri]-ingest`: `0` ok, `1` błąd części plików, `2` brak katalogu, `3` inny ingest działa, `4` Ollama / model embeddingów niedostępny.
+
+Podgląd bazy:
+
+```bash
+docker exec -it [REDACTED:generic-credential-uri]-pgvector psql -U [REDACTED:generic-credential-uri] -d [REDACTED:generic-credential-uri] \
+  -c "select source_path, category, page_count, (select count(*) from chunks c where c.document_id = d.id) from documents d"
+```
+
+Zmiana schematu (`init.sql` działa tylko na pustym wolumenie): `docker compose rm -sf pgvector && docker volume rm sages-local-models-1226_pgvector-data`, potem `docker compose up -d pgvector` i `[REDACTED:generic-credential-uri]-ingest`.
+
+````
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\README.md (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:47Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Show working tree status
+
+`cd /c/Projects/sages-local-models-1226 && git status --short && git status --short --ignored [REDACTED:generic-credential-uri] | grep '!!'`
+
+```text
+ M .gitignore
+ M docker-compose.yml
+ M docs/ai-sessions/2026-12-09_13-07-56Z-zaplanujmy-pipeline-[REDACTED:generic-credential-uri]-pgvector.md
+ M docs/[REDACTED:generic-credential-uri]-architecture.md
+ M docs/[REDACTED:generic-credential-uri]-plan.md
+ M docs/[REDACTED:generic-credential-uri]-spec.md
+?? [REDACTED:generic-credential-uri]/
+!! [REDACTED:generic-credential-uri]/backend/.ruff_cache/
+!! [REDACTED:generic-credential-uri]/backend/.venv/
+!! [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/__pycache__/
+!! [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/__pycache__/
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:31:57Z)**_
+
+Etap 1 działa: pgvector jest w compose, a `[REDACTED:generic-credential-uri]-ingest` indeksuje folder PDF-ów przyrostowo. Sprawdziłem to na Twoich slajdach (259 stron, 274 f[REDACTED:generic-credential-uri]menty, ok. 33 s) i na kilku testowych plikach.
+
+**Modele:** zgodnie z Twoją wiadomością używam `qwen2.5:1.5b` do czatu i `bge-m3` do embeddingów, oba z domyślnymi parametrami i bez Modelfiles. Qwen nie może liczyć embeddingów, bo Ollama zwraca `This server does not support embeddings`. `bge-m3` nie było w kontenerze, więc go pobrałem.
+
+**Co dodałem:**
+- [docker-compose.yml](docker-compose.yml): usługa `pgvector` (Postgres 17 z pgvector 0.8.1). Kontener nazywa się `[REDACTED:generic-credential-uri]-pgvector`, bo nazwa `pgvector` jest zajęta przez Twój stary, zatrzymany kontener spoza projektu (`ankane/pgvector`). Nie ruszałem go.
+- [[REDACTED:generic-credential-uri]/db/init.sql]([REDACTED:generic-credential-uri]/db/init.sql): tabele `documents`, `chunks` i `threads` z indeksami do wyszukiwania wektorowego, trigramowego i po metadanych.
+- `[REDACTED:generic-credential-uri]/backend/`: projekt `uv` z konfiguracją w [config.py]([REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/config.py) i modułami w [src/[REDACTED:generic-credential-uri]/ingest/]([REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/).
+- [[REDACTED:generic-credential-uri]/README.md]([REDACTED:generic-credential-uri]/README.md) z instrukcją uruchomienia i aktualizacja trzech dokumentów w `docs/`.
+
+**Jedna zmiana względem planu:** PDF-y czytam bezpośrednio przez `pymupdf`, bez `PyMuPDFLoader`. Ten loader jest w `langchain-community`, który przy imporcie zgłasza, że jest wygaszany. Dzielenie tekstu i embeddingi nadal idą przez LangChain.
+
+**Sprawdzone scenariusze** (wszystkie działają):
+- drugi przebieg bez zmian w plikach nic nie robi,
+- nowy plik w katalogu głównym trafia do bazy bez kategorii,
+- PDF bez tekstu jest zapisany z ostrzeżeniem i kolejne przebiegi go pomijają,
+- podmieniony plik jest indeksowany ponownie, sam,
+- usunięty plik znika z bazy.
+
+**Do etapu 2:** wyszukiwanie wektorowe działa dobrze, np. „Jak uruchomić Ollamę w Dockerze?” trafia w slajd o Docker Compose. Trigramy zawodzą jednak dla pytań z kilku słów. „ile kosztuje bilet” ma podobieństwo 0.278 do tekstu z cennikiem, przy progu 0.6. W etapie 2 trzeba będzie porównywać pojedyncze słowa zamiast całego pytania.
+
+Dane testowe są w `data/pdfs/`, które jest w `.gitignore`. Niczego nie commitowałem; w git są zmiany w compose, `.gitignore`, `docs/` i nowy katalog `[REDACTED:generic-credential-uri]/`.
+
+---
+
+_**User (2026-12-09 13:32:21Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\modelfiles\agent.Modelfile in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+comit WIP po każdym etapie.
+
+zacznij etap 2: retrieval i ewaluacja
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 13:32:26Z)**_
+
+Najpierw commit WIP etapu 1. Jesteśmy na `main`, więc zakładam gałąź `[REDACTED:generic-credential-uri]`. Pliki sesji z `docs/ai-sessions/` zostawiam poza commitem.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:32:29Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Create branch and commit stage 1 WIP
+
+```bash
+git switch -c [REDACTED:generic-credential-uri] && git add .gitignore docker-compose.yml docs/[REDACTED:generic-credential-uri]-spec.md docs/[REDACTED:generic-credential-uri]-architecture.md docs/[REDACTED:generic-credential-uri]-plan.md [REDACTED:generic-credential-uri]/ && git status --short && git commit -q -F - <<'EOF'
+WIP RAG etap 1: pgvector w compose + ingest CLI
+
+- docker-compose: usługa pgvector (pg17 + pgvector 0.8.1), schemat z [REDACTED:generic-credential-uri]/db/init.sql
+- [REDACTED:generic-credential-uri]/backend: projekt uv, config, [REDACTED:generic-credential-uri]-ingest (pymupdf, podział per strona,
+  bge-m3 przez Ollamę, przyrostowo po SHA-256)
+- docs: specyfikacja, architektura i plan RAG
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+EOF
+git log --oneline -1
+```
+
+```text
+Switched to a new branch '[REDACTED:generic-credential-uri]'
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docker-compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/[REDACTED:generic-credential-uri]-architecture.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/[REDACTED:generic-credential-uri]-plan.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/[REDACTED:generic-credential-uri]-spec.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/pyproject.toml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/config.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/db.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/chunking.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/cli.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/indexer.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/loader.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/backend/uv.lock', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '[REDACTED:generic-credential-uri]/db/init.sql', LF will be replaced by CRLF the next time Git touches it
+M  .gitignore
+M  docker-compose.yml
+ M docs/ai-sessions/2026-12-09_13-07-56Z-zaplanujmy-pipeline-[REDACTED:generic-credential-uri]-pgvector.md
+M  docs/[REDACTED:generic-credential-uri]-architecture.md
+M  docs/[REDACTED:generic-credential-uri]-plan.md
+M  docs/[REDACTED:generic-credential-uri]-spec.md
+A  [REDACTED:generic-credential-uri]/README.md
+A  [REDACTED:generic-credential-uri]/backend/.env.example
+A  [REDACTED:generic-credential-uri]/backend/pyproject.toml
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/__init__.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/config.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/db.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/__init__.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/chunking.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/cli.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/indexer.py
+A  [REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/ingest/loader.py
+A  [REDACTED:generic-credential-uri]/backend/uv.lock
+A  [REDACTED:generic-credential-uri]/db/init.sql
+1faa1ef WIP RAG etap 1: pgvector w compose + ingest CLI
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:32:33Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```markdown
+---
+name: wip-commit-per-stage
+description: User wants a WIP git commit after each completed stage of multi-stage work (e.g. RAG pipeline stages)
+metadata:
+  type: feedback
+---
+
+Make a WIP commit after finishing each stage of a staged plan (e.g. docs/[REDACTED:generic-credential-uri]-plan.md stages), without being asked again.
+
+**Why:** User asked on 2026-12-09: "comit WIP po każdym etapie" while building the RAG pipeline.
+
+**How to apply:** Commit on the feature branch (`[REDACTED:generic-credential-uri]` for the RAG work, not `main`), message prefixed "WIP RAG etap N: ...", only the stage's own files. Leave `docs/ai-sessions/*` session logs out unless asked. See [[[REDACTED:generic-credential-uri]-model-choices]].
+
+```
+
+```text
+File created successfully at: C:\Users\ev45i\.claude\projects\c--Projects-sages-local-models-1226\memory\wip-commit-per-stage.md
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:32:36Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```markdown
+---
+name: [REDACTED:generic-credential-uri]-model-choices
+description: RAG project model constraint - use qwen2.5:1.5b and bge-m3 directly, do not reuse repo's existing Modelfiles
+metadata:
+  type: project
+---
+
+For the RAG pipeline ([REDACTED:generic-credential-uri]/, docs/[REDACTED:generic-credential-uri]-*.md): chat = `qwen2.5:1.5b`, embeddings = `bge-m3`, both pulled directly into Ollama with default parameters. Do not use the existing modelfiles/*.Modelfile (agent, embed, pii-anonymizer); create a new Modelfile only if truly needed.
+
+**Why:** User decided on 2026-12-09 ("nie korzystaj z istniejących Modelfiles, tylko jeśli potrzebujesz stwórz własny, albo użyj domyślnych parametrów"). qwen2.5 can't embed on this Ollama ("server does not support embeddings").
+
+**How to apply:** Pass options like num_ctx via LangChain (`ChatOllama(num_ctx=...)`) instead of Modelfiles. Related: [[wip-commit-per-stage]].
+
+```
+
+```text
+File created successfully at: C:\Users\ev45i\.claude\projects\c--Projects-sages-local-models-1226\memory\[REDACTED:generic-credential-uri]-model-choices.md
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:32:39Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Append memory index entries
+
+`f="C:/Users/ev45i/.claude/projects/c--Projects-sages-local-models-1226/memory/MEMORY.md"; cat "$f" 2>/dev/null; printf -- '- [WIP commit per stage](wip-commit-per-stage.md) — commit WIP on branch `[REDACTED:generic-credential-uri]` after each finished stage\n- [RAG model choices]([REDACTED:generic-credential-uri]-model-choices.md) — qwen2.5:1.5b + bge-m3 directly, no existing Modelfiles\n' >> "$f"`
+
+```text
+(Bash completed with no output)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:33:04Z)**_
+
+Pamięć zapisana. Zaczynam etap 2. Żeby napisać pytania ewaluacyjne, potrzebuję treści slajdów, więc zrzucam tekst stron do scratchpada.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:33:10Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Dump slide text and list page titles
+
+```bash
+cd /c/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/backend && PYTHONIOENCODING=utf-8 uv run python -c "
+from [REDACTED:generic-credential-uri].ingest.loader import load_pdf
+from pathlib import Path
+d = load_pdf(Path('../../data/pdfs/szkolenie/slajdy.pdf'))
+out = open(r'C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad/slides.txt','w',encoding='utf-8')
+for p in d.pages: out.write(f'=== STRONA {p.metadata[\"page\"]} ===\n{p.page_content}\n')
+" && grep -c "=== STRONA" "C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad/slides.txt" && grep -A1 "=== STRONA" "C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad/slides.txt" | grep -v "^--$" | paste - - | cut -c1-110
+```
+
+```text
+259
+=== STRONA 1 ===	Lokalny i hybrydowy asystent AI
+=== STRONA 2 ===	Szkolenie
+=== STRONA 3 ===	Mateusz Kulesza
+=== STRONA 4 ===	Uczestnik
+=== STRONA 5 ===	Spis treści SEKCJE
+=== STRONA 6 ===	Lokalne modele AI jako usługa W TEJ SEKCJI
+=== STRONA 7 ===	Model to jeszcze nie usługa HTTP
+=== STRONA 8 ===	Co się dzieje między requestem a pierwszym tokenem?
+=== STRONA 9 ===	Dlaczego długi kontekst
+=== STRONA 10 ===	Lab 1: pierwszy model w Ollamie
+=== STRONA 11 ===	Ten sam serwer w Docker
+=== STRONA 12 ===	Lab 2: rozmowa z modelem przez
+=== STRONA 13 ===	Lab 3: własna konfiguracja
+=== STRONA 14 ===	Te same wagi, inne zastosowania
+=== STRONA 15 ===	Jeden kontrakt, trzy serwery
+=== STRONA 16 ===	Ollama, LM Studio czy vLLM?
+=== STRONA 17 ===	Lab 4: klient, który nie zna serwera
+=== STRONA 18 ===	Lab 5: zamiana Ollamy na LM
+=== STRONA 19 ===	Ile pamięci zajmują same wagi? Model 7B, same wagi
+=== STRONA 20 ===	Czy model 32B zmieści się w 128 GB?
+=== STRONA 21 ===	Lab 6: który model wystarczy do
+=== STRONA 22 ===	Lab 6 (cd.): ta sama pętla dla każdego modelu
+=== STRONA 23 ===	Co oceniasz w wynikach?
+=== STRONA 24 ===	Lab 7: zanim zainstalujesz,
+=== STRONA 25 ===	Lab 8: vLLM na serwerze GPU
+=== STRONA 26 ===	Lab 9: serwer GPU widziany jako localhost
+=== STRONA 27 ===	Dwie maszyny GPU: trzy sposoby użycia
+=== STRONA 28 ===	Który wariant wybrać?
+=== STRONA 29 ===	100 pracowników to nie 100 zapytań naraz
+=== STRONA 30 ===	Kolejno czy wspólnie? Continuous batching
+=== STRONA 31 ===	Co mierzyć?
+=== STRONA 32 ===	Lab 10: współbieżność w
+=== STRONA 33 ===	Lab 11: benchmark 1, 2, 4 i 8 zapytań naraz
+=== STRONA 34 ===	Gdzie kończy się zysk z równoległości?
+=== STRONA 35 ===	Ile tokenów na godzinę
+=== STRONA 36 ===	Kalkulator obciążenia
+=== STRONA 37 ===	Inference server nie powinien stać bezpośrednio przed
+=== STRONA 38 ===	Lab 12: gateway z ograniczoną kolejką
+=== STRONA 39 ===	Lab 12 (cd.): wywołanie modelu przez kolejkę
+=== STRONA 40 ===	Co gateway już robi, a czego
+=== STRONA 41 ===	Co mamy po sekcji 3.A
+=== STRONA 42 ===	Ściąga: od laptopa do serwera GPU
+=== STRONA 43 ===	Integracja LLM z aplikacją W TEJ SEKCJI
+=== STRONA 44 ===	SDK to klient, nie model
+=== STRONA 45 ===	Jeden klient dla całej aplikacji
+=== STRONA 46 ===	Model nie pamięta poprzedniego zapytania
+=== STRONA 47 ===	Lab 14: sesja rozmowy w tablicy
+=== STRONA 48 ===	Streaming: odpowiedź po
+=== STRONA 49 ===	Lab 15: streaming w terminalu
+=== STRONA 50 ===	Lab 16: streaming z API do przeglądarki
+=== STRONA 51 ===	Przeglądarka czyta stream i
+=== STRONA 52 ===	Gdy odpowiedź czyta kod, a nie
+=== STRONA 53 ===	Trzy sposoby, żeby dostać JSON
+=== STRONA 54 ===	Jak działa constrained decoding?
+=== STRONA 55 ===	Lab 17: jeden schemat, trzy
+=== STRONA 56 ===	Lab 17 (cd.): classify() z JSON Schema
+=== STRONA 57 ===	Lab 18: klasyfikator jak każda
+=== STRONA 58 ===	Kto faktycznie wykonuje funkcję?
+=== STRONA 59 ===	Lab 19: zwykła funkcja i jej
+=== STRONA 60 ===	Lab 20: model prosi o wywołanie
+=== STRONA 61 ===	Pełna wymiana krok po kroku
+=== STRONA 62 ===	Lab 21: pętla z limitem iteracji
+=== STRONA 63 ===	Lab 21 (cd.): aplikacja decyduje,
+=== STRONA 64 ===	„Porównaj październik i listopad”
+=== STRONA 65 ===	Co kontroluje model, a co aplikacja?
+=== STRONA 66 ===	Nie każde zadanie potrzebuje agenta
+=== STRONA 67 ===	Który wzorzec do którego zadania?
+=== STRONA 68 ===	Różne zadania, różne modele
+=== STRONA 69 ===	Lab 22: rejestr modeli
+=== STRONA 70 ===	Wspólne API, różne możliwości
+=== STRONA 71 ===	Te same koncepcje w .NET
+=== STRONA 72 ===	Lab 23: Ollama z .NET
+=== STRONA 73 ===	Lab 24: tool calling w .NET bez ręcznej pętli
+=== STRONA 74 ===	Czego potrzebujesz z ekosystemu
+=== STRONA 75 ===	Co robi model, a co kod?
+=== STRONA 76 ===	Stan PoC po sekcjach 3.A i 3.B
+=== STRONA 77 ===	Ściąga: integracja LLM z aplikacją
+=== STRONA 78 ===	Routing, guardrails i W TEJ SEKCJI
+=== STRONA 79 ===	Dokąd zmierzamy: pipeline z kontrolą na każdym etapie
+=== STRONA 80 ===	Granice zaufania
+=== STRONA 81 ===	Klasyfikator nie może
+=== STRONA 82 ===	Brak PESEL-u nie znaczy, że dane są publiczne
+=== STRONA 83 ===	Lab 25: etykieta jedzie razem z
+=== STRONA 84 ===	Odpowiedź jest co najmniej tak
+=== STRONA 85 ===	Trzy sposoby wykrywania danych osobowych (PII)
+=== STRONA 86 ===	Lab 26: minimalny detektor regex
+=== STRONA 87 ===	Co wykryje regex, a czego nie?
+=== STRONA 88 ===	Lab 27: wykrywanie
+=== STRONA 89 ===	Alternatywa produkcyjna:
+=== STRONA 90 ===	Redakcja, maskowanie, pseudonimizacja, generalizacja
+=== STRONA 91 ===	Lab 28: odwracalna
+=== STRONA 92 ===	Gdzie żyje mapowanie?
+=== STRONA 93 ===	Kiedy pseudonimizacja nie wystarcza?
+=== STRONA 94 ===	Lab 29: klasyfikator z sygnałami
+=== STRONA 95 ===	Czego oczekujemy od
+=== STRONA 96 ===	Nie każdy guardrail chroni tak samo
+=== STRONA 97 ===	PDP i PEP: kto decyduje, kto
+=== STRONA 98 ===	Lab 30: uprawnienia pochodzą z
+=== STRONA 99 ===	Lab 31: deterministyczny routing
+=== STRONA 100 ===	Spróbuj otworzyć drogę do chmury
+=== STRONA 101 ===	Jak w takim razie korzystać z
+=== STRONA 102 ===	Lab 32: pierwsza dozwolona operacja chmurowa
+=== STRONA 103 ===	Najpierw test bez prawdziwego
+=== STRONA 104 ===	Prawdziwy dostawca i granice
+=== STRONA 105 ===	Ogólne pytanie, poufna historia
+=== STRONA 106 ===	Sprawdzanie ostatniego promptu
+=== STRONA 107 ===	Prompt injection: instrukcje
+=== STRONA 108 ===	Lab 34: kontrolowany
+=== STRONA 109 ===	Co się stanie, jeśli model jednak
+=== STRONA 110 ===	Trzy kontrole przed wykonaniem narzędzia
+=== STRONA 111 ===	Lab 35: narzędzie z kontrolą
+=== STRONA 112 ===	Lab 36: zabezpieczony
+=== STRONA 113 ===	Przepuść albo zablokuj odczyt sprawy
+=== STRONA 114 ===	Co robi zabezpieczenie, gdy samo
+=== STRONA 115 ===	Awaria musi być rozróżnialna od
+=== STRONA 116 ===	Odpowiedź modelu to też
+=== STRONA 117 ===	Renderowanie i streaming
+=== STRONA 118 ===	Co logować, żeby audyt nie stał
+=== STRONA 119 ===	Lab 38: tabela zdarzeń
+=== STRONA 120 ===	Defense in depth: sieć też pilnuje granic
+=== STRONA 121 ===	Lab 39: izolacja w Docker
+=== STRONA 122 ===	Lab 40: bezpieczniejszy lokalny chat
+=== STRONA 123 ===	Dwie osobne ścieżki
+=== STRONA 124 ===	Testy modelu a testy systemu
+=== STRONA 125 ===	Lab 41: zły klasyfikator nie
+=== STRONA 126 ===	Lab 42: czy transport do chmury
+=== STRONA 127 ===	Testy integracyjne z prawdziwym modelem
+=== STRONA 128 ===	Ile przeoczył detektor?
+=== STRONA 129 ===	Te same wzorce w .NET
+=== STRONA 130 ===	Niezmienniki: prawdziwe niezależnie od odpowiedzi modelu
+=== STRONA 131 ===	Model pomaga wykrywać, kod
+=== STRONA 132 ===	LLM i baza SQL W TEJ SEKCJI
+=== STRONA 133 ===	Liczba czy procedura?
+=== STRONA 134 ===	Które pytanie, który mechanizm?
+=== STRONA 135 ===	Trzy poziomy swobody modelu
+=== STRONA 136 ===	Dane operacyjne a dane raportowe
+=== STRONA 137 ===	Lab 43: SQL Server w Dockerze
+=== STRONA 138 ===	Lab 44: 26 fikcyjnych spraw Dane generowane przez INSERT … SELECT
+=== STRONA 139 ===	Lab 45: tabela tylko z reports.monthly_team
+=== STRONA 140 ===	Suma z raportu to nie suma firmy
+=== STRONA 141 ===	Lab 46: konto, które widzi jedną Test jako ai_report (sqlcmd)
+=== STRONA 142 ===	Lab 47: połączenie z aplikacji
+=== STRONA 143 ===	Poziom 1: model wybiera funkcję, nie pisze SQL
+=== STRONA 144 ===	Lab 48: narzędzie getMonthlyStatistics
+=== STRONA 145 ===	Najpierw test bez modelu
+=== STRONA 146 ===	Cztery zabezpieczenia, cztery Mechanizm Odpowiada na pytanie
+=== STRONA 147 ===	Lab 49: narzędzie w rejestrze z
+=== STRONA 148 ===	Kiedy poziom 1 wystarcza?
+=== STRONA 149 ===	Funkcja na każdą kombinację
+=== STRONA 150 ===	Z czego składa się zapytanie biznesowe?
+=== STRONA 151 ===	Lab 50: katalog metryk
+=== STRONA 152 ===	Średnia ze średnich to nie średnia na sprawę
+=== STRONA 153 ===	Lab 51: kontrakt zapytania
+=== STRONA 154 ===	Lab 52: deterministyczny kompilator
+=== STRONA 155 ===	QuerySpec → SQL → wynik
+=== STRONA 156 ===	Model tłumaczy pytanie na QuerySpec
+=== STRONA 157 ===	Lab 54: prompt planisty
+=== STRONA 158 ===	Model musi móc odmówić
+=== STRONA 159 ===	Lab 55: planowanie + wykonanie
+=== STRONA 160 ===	Poziom 3: gdy katalog metryk nie pytanie schema catalog
+=== STRONA 161 ===	Informacja Po co?Co model musi wiedzieć o bazie?
+=== STRONA 162 ===	Lab 56: kandydat SQL przez
+=== STRONA 163 ===	Model zwrócił poprawny JSON z poprawnym SQL.
+=== STRONA 164 ===	Dlaczego
+=== STRONA 165 ===	Węzeł AST Polityka PoCSQL jako drzewo składniowe
+=== STRONA 166 ===	Lab 57–58: parsowanie T-SQL w
+=== STRONA 167 ===	Lab 59: dopasuj do allowlisty, Canonicalize() parsuje SQL i generuje go z powrotem z AST
+=== STRONA 168 ===	Uruchomienie SqlGuard Kandydat od modelu Wynik
+=== STRONA 169 ===	Lab 60: SqlGuard z aplikacji
+=== STRONA 170 ===	Obszar Co sprawdzićWięcej elastyczności: polityka
+=== STRONA 171 ===	„Podaj saldo sprawy DEMO-007”
+=== STRONA 172 ===	Lab 62: procedura jako jedyne
+=== STRONA 173 ===	Wartość Skąd pochodziLab 63: narzędzie
+=== STRONA 174 ===	Jeden zapomniany WHERE wystarczy
+=== STRONA 175 ===	Lab 64: RLS w SQL Server
+=== STRONA 176 ===	RLS przy jednym koncie aplikacji
+=== STRONA 177 ===	Bez nazwiska, a wiadomo, o kogo
+=== STRONA 178 ===	Differencing: odejmowanie odsłania ukryty wynik
+=== STRONA 179 ===	Mechanizmy ochrony agregatów
+=== STRONA 180 ===	Poprawny SQL, błędne saldo
+=== STRONA 181 ===	Agreguj przed złączeniem
+=== STRONA 182 ===	TOP 10 nie znaczy „przeczytaj 10 Mechanizm Przed czym chroni
+=== STRONA 183 ===	Lab 66: limity w SQL Executor
+=== STRONA 184 ===	Wynik SQL to też niezaufany LLM planista:
+=== STRONA 185 ===	Lab 67: odpowiedź tylko z
+=== STRONA 186 ===	„Ile spraw zamknięto w listopadzie 2026?” na trzy sposoby
+=== STRONA 187 ===	Porównanie poziomów
+=== STRONA 188 ===	Gotowe narzędzia
+=== STRONA 189 ===	Cztery miejsca, w których może
+=== STRONA 190 ===	Lab 69: testy integracyjne z bazą
+=== STRONA 191 ===	Docelowa architektura
+=== STRONA 192 ===	Od czego zacząć?
+=== STRONA 193 ===	RAG na dokumentach firmowych W TEJ SEKCJI
+=== STRONA 194 ===	Co właściwie robi RAG?
+=== STRONA 195 ===	RAG to nie fine-tuning
+=== STRONA 196 ===	Dwa procesy: indeksowanie i wyszukiwanie
+=== STRONA 197 ===	Embedding: tekst zamieniony na
+=== STRONA 198 ===	Lab 70: embedding z Ollamy
+=== STRONA 199 ===	Lab 71: klient z walidacją wyniku
+=== STRONA 200 ===	Jak zmierzyć „blisko”?
+=== STRONA 201 ===	Lab 72: cosine similarity w
+=== STRONA 202 ===	Lab 73: cztery procedury i
+=== STRONA 203 ===	Lab 74: retrieval + augmentation Oczekiwana odpowiedź
+=== STRONA 204 ===	Co rzeczywiście zobaczył model?
+=== STRONA 205 ===	Po co baza wektorowa? Rozwiązanie Charakterystyka
+=== STRONA 206 ===	Lab 75: PostgreSQL z pgvector
+=== STRONA 207 ===	Lab 76: trzy wektory w SQL Operator pgvector Znaczenie
+=== STRONA 208 ===	Model danych: dokument i jego Kolumna Do czego później
+=== STRONA 209 ===	Lab 77: schemat i uprawnienia
+=== STRONA 210 ===	PDF to nie plik tekstowy
+=== STRONA 211 ===	Co psuje się przy parsowaniu?
+=== STRONA 212 ===	Lab 78: lokalny parser PDF i
+=== STRONA 213 ===	OCR tylko tam, gdzie trzeba
+=== STRONA 214 ===	Dlaczego nie jeden wektor na Strategia Jak dzieli
+=== STRONA 215 ===	Gdzie wypada granica f[REDACTED:generic-credential-uri]mentu?
+=== STRONA 216 ===	Każdy parametr można przesadzić w obie strony
+=== STRONA 217 ===	Lab 79: minimalny chunker
+=== STRONA 218 ===	Indeksowanie: od pliku do
+=== STRONA 219 ===	Lab 80–81: klient PostgreSQL i
+=== STRONA 220 ===	Lab 82: indexDocument()
+=== STRONA 221 ===	Lab 83: baza wiedzy z czterech
+=== STRONA 222 ===	Lab 84: tożsamość użytkownika
+=== STRONA 223 ===	Lab 85: vector search w pgvector
+=== STRONA 224 ===	Dokładne czy przybliżone
+=== STRONA 225 ===	HNSW + uprawnienia: mniej
+=== STRONA 226 ===	Ile miejsca zajmują same wektory?
+=== STRONA 227 ===	Kiedy embeddingi zawodzą?
+=== STRONA 228 ===	Lab 87: full-text search w
+=== STRONA 229 ===	Jak połączyć dwa rankingi? Wynik RRF, k = 60
+=== STRONA 230 ===	Lab 88: hybrid search w jednym zapytaniu
+=== STRONA 231 ===	Reranking: pytanie i f[REDACTED:generic-credential-uri]ment 100 000
+=== STRONA 232 ===	Lab 89–90: lokalny reranker
+=== STRONA 233 ===	„Nie ujawniaj poufnych danych”
+=== STRONA 234 ===	Lab 91: test polityki jako
+=== STRONA 235 ===	Security trimming: wszędzie te
+=== STRONA 236 ===	Zmiana uprawnień bez
+=== STRONA 237 ===	Dostęp odebrany, treść została w
+=== STRONA 238 ===	Co dokładnie wysyłamy do
+=== STRONA 239 ===	Okno kontekstu dzielą cztery
+=== STRONA 240 ===	„Podaj źródła” to za mało
+=== STRONA 241 ===	Lab 95: kod sprawdza każdy
+=== STRONA 242 ===	Cytat istnieje, ale czy potwierdza odpowiedź?
+=== STRONA 243 ===	Lab 96: cytat jako link
+=== STRONA 244 ===	Lab 97: cały pipeline w jednej funkcji
+=== STRONA 245 ===	Jedno pytanie, dwa źródła
+=== STRONA 246 ===	Lab 98: plan jako unia typów
+=== STRONA 247 ===	Lab 99: aplikacja wykonuje plan
+=== STRONA 248 ===	Lab 100: RAG jako narzędzie
+=== STRONA 249 ===	Workflow czy agent?
+=== STRONA 250 ===	Siedem miejsc, w których RAG
+=== STRONA 251 ===	Retrieval evaluation: pytania z Przykład: trafne D1, D3, D5; top K = 3 (rankingi fikcyjne)
+=== STRONA 252 ===	Lab 101: minimalny evaluator
+=== STRONA 253 ===	Co jeszcze testujemy poza retrieval?
+=== STRONA 254 ===	Lab 102: testy ACL bez modelu
+=== STRONA 255 ===	To samo w .NET
+=== STRONA 256 ===	Gotowe frameworki: kiedy i co
+=== STRONA 257 ===	Kompletna architektura PoC
+=== STRONA 258 ===	Kolejność wdrażania
+=== STRONA 259 ===	Sytuacja Co zrobić
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:33:13Z)**_
+
+Mam spis stron. Czytam treść ok. 30 wybranych slajdów z różnych sekcji, żeby napisać do nich pytania sformułowane innymi słowami niż na slajdach.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:33:15Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read selected slide pages (part 1)
+
+```bash
+cd "C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad" && PYTHONIOENCODING=utf-8 python -c "
+import re
+t = open('slides.txt', encoding='utf-8').read()
+pages = dict((int(m.group(1)), m.group(2)) for m in re.finditer(r'=== STRONA (\d+) ===\n(.*?)(?=\n=== STRONA|\Z)', t, re.S))
+for n in [9,16,19,20,29,30,35,46,54,58,82,85,90,97]:
+    print(f'##### {n}'); print(re.sub(r'\n+', ' | ', pages[n])[:600])
+"
+```
+
+````text
+##### 9
+Dlaczego długi kontekst | ogranicza liczbę użytkowników? | 1 zapytanie, krótki kontekstKV cache to pamięć, w której engine trzyma wyniki attention (klucze | i wartości) dla każdego tokenu kontekstu. Dzięki niej przy kolejnym | wagi KV | tokenie nie przelicza całego promptu od nowa. | Wagi zajmują pamięć raz. KV cache rośnie z długością kontekstu i z | liczbą równoległych zapytań. 1 zapytanie, długi kontekst (dokumenty RAG) | Przy 100 pracownikach to KV cache, a nie same wagi, zwykle wagi KV cache | decyduje, ile zapytań serwer obsłuży naraz. | 4 równoległe zapytania, długi kontekst | wagi brak
+##### 16
+Ollama, LM Studio czy vLLM? | Ollama LM Studio vLLM | Uruchomienie lokalne bardzo proste bardzo proste trudniejsze | GUI niepotrzebne tak (jest też headless) nie | Typowe formaty modeli GGUF i inne GGUF, MLX Safetensors, kwantyzowane | Inference na CPU tak tak, zależnie od runtime ograniczone | Wielu użytkowników, przepustowość GPU umiarkowana zależna od runtime główne zastosowanie | Model rozłożony na kilka maszyn ograniczone ograniczone rozbudowane | Na laptopie: Ollama albo LM Studio. Serwer GPU dla wielu osób: vLLM.
+##### 19
+Ile pamięci zajmują same wagi? Model 7B, same wagi | Każdy parametr modelu to jedna liczba. Pamięć wag zależy od liczby Precyzja Pamięć wag | parametrów i od tego, ile bitów ma każda liczba: | FP32 28 GB | ​ × bits N params | M = | 8 ​ FP16 / BF16 14 GB | Kwantyzacja zapisuje wagi z mniejszą precyzją (np. INT4 zamiast | INT8 7 GB | FP16). Model zajmuje wtedy kilka razy mniej pamięci, kosztem części | jakości. | INT4 3,5 GB | Do wag dochodzą: metadane kwantyzacji, bufory runtime i KV cache.
+##### 20
+Czy model 32B zmieści się w 128 GB? | Zmień rozmiar modelu i precyzję. Sprawdź, przy jakich ustawieniach przestaje się mieścić i ile zostaje na KV cache. | Parametry modelu Precyzja wag Dostępna pamięć Narzut runtime: 15% | 32B 4-bit 128 GB | wagi: 16 GB narzut: 2,4 GB zostaje: 109,6 GB | Szacunek samych wag z narzutem. Nie liczy KV cache, systemu operacyjnego ani różnic między architekturami modeli.
+##### 29
+100 pracowników to nie 100 zapytań naraz | Nie wszyscy piszą do asystenta w tej samej sekundzie. Za to jedno pytanie pracownika może oznaczać kilka wywołań modeli: | Dlatego liczymy obciążenie w wywołaniach modelu i tokenach, a nie w liczbie użytkowników.
+##### 30
+Kolejno czy wspólnie? Continuous batching | Kolejno (sequential) czas → | A ████████████ | B ░░░░░░░░░░░░████████████ | C ░░░░░░░░░░░░░░░░░░░░░░░░████████████ | Continuous batching: wspólne iteracje GPU czas → | A ▓ ▓ ▓ ▓ ▓ ▓ ▓ ▓ | B ▓ ▓ ▓ ▓ ▓ ▓ ▓ ▓ | C ▓ ▓ ▓ ▓ ▓ ▓ ▓ ▓ | ░ oczekiwanie █ / ▓ generowanie | Przy przetwarzaniu kolejnym B czeka, aż A dostanie całą odpowiedź. Przy continuous batching serwer dołącza nowe zapytania do trwających | iteracji GPU. Rośnie łączna przepustowość, ale pojedyncza odpowiedź nie przyspiesza, a może nawet zwolnić.
+##### 35
+Ile tokenów na godzinę | wygeneruje firma? | 100 pracowników, w danej godzinie aktywnych 30%, każdy zadaje 4Przykładowe pytanie przechodzi przez trzy etapy z poprzedniej | pytania:części: | Etap Tokeny wyjściowe 100 × 0,3 × 4 = 120 zapyta nˊ /h | Klasyfikacja 20 120 × 420 ​ = 14 token oˊ w/s | 3600 | Anonimizacja 100 | Przy serwerze, który generuje 100 t/s, to 14% jego przepustowości. | Odpowiedź 300 | Razem 420
+##### 46
+Model nie pamięta poprzedniego zapytania | Chat Completions jest bezstanowe. Aplikacja przechowuje historię i przy każdym wywołaniu wysyła ją od nowa. | Wywołanie 1 wysyła Wywołanie 2 wysyła | system: Jesteś asystentem. system: Jesteś asystentem. | user: Mam fakturę na 100 zł netto. user: Mam fakturę na 100 zł netto. | assistant: Rozumiem. | user: Ile wynosi brutto przy 23% VAT? | → assistant: Rozumiem. → assistant: 123 zł. | Bez trzech pierwszych wiadomości w drugim wywołaniu model nie wiedziałby, o jaką fakturę chodzi.
+##### 54
+Jak działa constrained decoding? | Model nadal przewiduje kolejne tokeny. Runtime na podstawie schematu i tego, co już wygenerowano, blokuje tokeny, które złamałyby | strukturę. Dozwolone kategorie: general , employees , statistics , unknown . | Wygenerowano dotąd: (początek) ▌ ograniczenie schematem | { 42 wybrany | Odpowiedź 28 zablokowany | [ 18 zablokowany | ``` 12 zablokowany | ← Poprzedni Krok 1 z 3 Następny → | Uproszczona symulacja z przykładowymi wagami. Prawdziwa tokenizacja jest bardziej złożona.
+##### 58
+Kto faktycznie wykonuje funkcję? | Model nie ma dostępu do SQL, plików ani API. Może tylko poprosić | o wykonanie funkcji, którą mu opisaliśmy. | Model zwraca nazwę funkcji i argumenty. Aplikacja sprawdza, czy | funkcja istnieje, czy argumenty są poprawne i czy użytkownik ma | uprawnienia. Dopiero potem ją wykonuje i odsyła wynik modelowi. | Tool calling w Ollamie
+##### 82
+Brak PESEL-u nie znaczy, że dane są publiczne | Klasa Przykład Gdzie wolno przetwarzać | PUBLIC publiczna definicja faktury lokalnie albo w zatwierdzonej chmurze | INTERNAL wewnętrzna procedura firmy lokalnie | CONFIDENTIAL wyniki finansowe firmy lokalnie, z autoryzacją | RESTRICTED dane klientów, PESEL, historia spraw lokalnie, z restrykcyjną autoryzacją | UNKNOWN nie wiadomo, co to jest lokalnie albo odmowa | Trzy niezależne pytania o dane: jak poufne są (sensitivity), skąd pochodzą (provenance), kto może je czytać i przekazywać (authorization).
+##### 85
+Trzy sposoby wykrywania danych osobowych (PII) | Metoda Dobra do Przykład | Reguły: regex, sumy kontrolne, słowniki PESEL, NIP, IBAN, e-mail, telefon 00000000000 → PESEL? | NER: model rozpoznający encje w tekście nazwiska, adresy, miejscowości, organizacje Jan Testowy → PERSON | LLM: ocena znaczenia identyfikatory pośrednie, informacje z kontekstu jedyny dyrektor oddziału → osoba? | Metody się uzupełniają: reguły są pewne dla znanych formatów, a modele łapią to, czego nie da się opisać wzorcem, za to czasem się mylą.
+##### 90
+Redakcja, maskowanie, pseudonimizacja, generalizacja | Wejście (fikcyjne): Jan Testowy, zamieszkały przy ulicy Testowej 12, posiada zadłużenie w wysokości 3200 PLN. | Mechanizm Wynik Co robi | Redakcja [USUNIĘTO], zamieszkały przy [USUNIĘTO], … 3200 PLN. usuwa f[REDACTED:generic-credential-uri]menty | Maskowanie J*** T******, zamieszkały przy T******* **, … 3200 PLN. ukrywa część wartości | Pseudonimizacja PERSON_1, zamieszkały przy ADDRESS_1, … 3200 PLN. podmienia identyfikatory, można odwrócić | Generalizacja Osoba ma zadłużenie w przedziale 3000–5000 PLN. zmniejsza szczegółowość | Żadna z tych transformacji sama nie daj
+##### 97
+PDP i PEP: kto decyduje, kto | pilnuje | PDP ocenia, czy operacja jest dozwolona. | PEP egzekwuje decyzję tuż przed wykonaniem, np. przed funkcją | SQL albo wywołaniem zewnętrznego API. | Podział znany z systemów kontroli dostępu. Nie potrzeba osobnego | mikroserwisu ani Open Policy Agent. Na start wystarczą zwykłe | funkcje TypeScript.
+Shell cwd was reset to c:\Projects\sages-local-models-1226
+````
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:33:18Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read selected slide pages (part 2)
+
+```bash
+cd "C:/Users/ev45i/AppData/Local/Temp/claude/s/934551330067/scratchpad" && PYTHONIOENCODING=utf-8 python -c "
+import re
+t = open('slides.txt', encoding='utf-8').read()
+pages = dict((int(m.group(1)), m.group(2)) for m in re.finditer(r'=== STRONA (\d+) ===\n(.*?)(?=\n=== STRONA|\Z)', t, re.S))
+for n in [107,120,152,174,178,195,200,210,213,216,224,226,227,229,231,239,251]:
+    print(f'##### {n}'); print(re.sub(r'\n+', ' | ', pages[n])[:500])
+"
+```
+
+```text
+##### 107
+Prompt injection: instrukcje | ukryte w danych | Model czyta instrukcje i analizowane dane tym samym | mechanizmem językowym. Nie ma tu niezawodnej granicy, jaką w | SQL daje zapytanie parametryzowane. | Direct: instrukcję wpisuje sam użytkownik. | Indirect: instrukcja przychodzi z dokumentu, wyniku SQL, strony | WWW albo odpowiedzi narzędzia. | W firmie groźniejszy jest drugi przypadek. Dokument od klienta | może trafić do RAG razem z ukrytym poleceniem.
+##### 120
+Defense in depth: sieć też pilnuje granic | Zabezpieczenia w kodzie nie powinny być jedyną granicą między systemem lokalnym a internetem. Jeśli błąd w kodzie spróbuje wysłać dane | z workera, sieć na to nie pozwoli.
+##### 152
+Średnia ze średnich to nie średnia na sprawę | Zespół A: 100 spraw po 1 000 zł. Zespół B: 10 spraw po 5 000 zł. Ile wynosi średnia kwota odzyskana na sprawę? | Sprawy zespołu A: 100 Średnia A: 1000,00 zł | Sprawy zespołu B: 10 Średnia B: 5000,00 zł | AVG(team_ave[REDACTED:generic-credential-uri]e) SUM(amount) / SUM(count) | 3000,00 zł 1363,64 zł | średnia ze średnich zespołów średnia na sprawę | Oba zapytania są poprawne składniowo. Gdy model sam wybiera sposób liczenia, może wybrać pierwsze. Semantic layer trzyma definicję 
+##### 174
+Jeden zapomniany WHERE wystarczy | Z RLS | zapytanie C | security policy | tylko rekordy | w silniku SQL | użytkownika | zapytanie A | Bez RLS | zapytanie C: | bez filtra | core.cases | zapytanie A: | WHERE | owner_user = @u | Bez RLS każda procedura, widok i zapytanie musi pamiętać o filtrze. Row-Level Security przenosi regułę do silnika bazy: stosuje się ją | niezależnie od treści zapytania.
+##### 178
+Differencing: odejmowanie odsłania ukryty wynik | Załóżmy, że obok raportu zespołów asystent udostępnia też pełny total firmy za listopad: | Udostępniony wynik Zamknięte sprawy | wszystkie zespoły razem 13 | zespół A 6 | zespół B 5 | zespół C ukryty (< 5) | 13 − 6 − 5 = 2. Ukryta wartość zespołu C została odtworzona z trzech dozwolonych odpowiedzi. | Ten sam efekt dają nakładające się filtry, przesunięte przedziały dat i porównywanie kolejnych wersji raportu.
+##### 195
+RAG to nie fine-tuning | Mechanizm Co zmieniamy Przykład | system prompt instrukcje dla modelu „Odpowiadaj po polsku, cytuj źródła” | RAG informacje w bieżącym kontekście f[REDACTED:generic-credential-uri]ment procedury ugód dołączony do pytania | fine-tuning parametry modelu albo adaptery dotrenowanie na firmowej korespondencji | tool calling operacje, które aplikacja wykona na prośbę modelu get_case_balance(7) z sekcji 3.D | embedding reprezentację tekstu do wyszukiwania wektor 1024 liczb dla f[REDACTED:generic-credential-uri]mentu procedury | Firma zm
+##### 200
+Jak zmierzyć „blisko”? | A ⋅B | ​ . Zmień długość B przy stałym kącie.Cosine similarity porównuje kierunek wektorów: cos(θ) = | ∥A∥∥B∥ | Kąt między A i B: 35° | Długość B: 1 | B | cosine similarity 0,819 | A | cosine distance 0,181 | dot product 0,819 | euclidean distance 0,601 | Długość B zmienia dot product i odległość euklidesową, ale nie cosine similarity. Dla wektorów znormalizowanych (długość 1) cosine | similarity jest równe dot product.
+##### 210
+PDF to nie plik tekstowy | Dokument ma nagłówki, tabele, przypisy, kolumny i numery stron. Parser ma zachować związki między nimi, a nie tylko wyciągnąć litery. | 1. Procedura ugody 1. Procedura ugody | Treść akapitu… | Treść akapitu… Tabela: kwota / akceptacja | do 5000 zł: kierownik | Kwota Akceptacja | powyżej: dyrektor | do 5000 zł kierownik 2. Wyjątki | Treść akapitu… | powyżej dyrektor [metadata] page = 3 | 2. Wyjątki | Tabela zachowała pary „kwota → kto akceptuje”, a numer strony trafił |
+##### 213
+OCR tylko tam, gdzie trzeba | Po instalacji Tesseract z polskimi danymi językowymi: | Większe potrzeby Narzędzia | text_page = page.get_textpage_ocr( struktura, tabele, layout Docling, Unstructured | language="pol+eng", dpi=200, full=True) | text = page.get_text(textpage=text_page) | wiele formatów w jednym API Apache Tika | OCR jest wolniejszy i dodaje błędy. Najgroźniejsze dotyczą kwot, | Ich zadaniem jest przygotowanie strukturalnej reprezentacji | dat, numerów spraw i warunków w tabelach. | 
+##### 216
+Każdy parametr można przesadzić w obie strony | Parametr Za mała wartość Za duża wartość | rozmiar f[REDACTED:generic-credential-uri]mentu utrata kontekstu, warunek oddzielony od reguły rozmycie znaczenia, kilka tematów naraz | overlap informacja ucięta na granicy duplikaty w bazie i w wynikach | top K brak potrzebnego f[REDACTED:generic-credential-uri]mentu za dużo kontekstu dla modelu | rozmiar sekcji „parent” brak otoczenia informacji drogi i długi prompt | 300–800 tokenów to częsty punkt startowy, ale nie ma jednego dobrego rozmiaru. Pa[REDACTED:generic-credential-uri]raf regulam
+##### 224
+Dokładne czy przybliżone | CREATE INDEX chunks_embedding_hnsw_idxwyszukiwanie? | ON [REDACTED:generic-credential-uri].chunks | Bez indeksu baza porównuje wektor pytania ze wszystkimi USING hnsw (embedding vector_cosine_ops); | f[REDACTED:generic-credential-uri]mentami. Przy 4 f[REDACTED:generic-credential-uri]mentach to nic, przy milionie to za wolno. | Metoda Właściwości | exact dokładny ranking, koszt rośnie liniowo | Zapytanie w aplikacji się nie zmienia: | szybkie wyszukiwanie po grafie, więcej pamięci i dłuższa budowa | HNSW | indeksu | IVFFlat grupuje wektory, wymaga doboru par
+##### 226
+Ile miejsca zajmują same wektory? | Wektor VECTOR(n) to n liczb float32 (4 bajty) i kilka bajtów nagłówka: ok. 4 × n + 8 bajtów. | Dokumenty F[REDACTED:generic-credential-uri]menty na dokument Wymiary Wektorów Same wartości wektorów | 1 000 20 1024 20 000 ok. 82 MB | 50 000 100 1024 5 000 000 ok. 20,5 GB | Do tego dochodzą tekst f[REDACTED:generic-credential-uri]mentów, metadane, indeksy HNSW i GIN, narzut tabel i kopie zapasowe.
+##### 227
+Kiedy embeddingi zawodzą? | Zapytanie Vector search Full-text search | „Jak rozłożyć dług na części?” dobrze radzi sobie z parafrazą nie znajdzie słowa „ugoda” | „Procedura P-017” może pomylić podobne identyfikatory dokładne dopasowanie terminu | „Kod błędu E-42” podobne kody mają bliskie wektory dobre przy właściwej tokenizacji | „Warunki akceptacji ugody” dobre semantycznie dobre, gdy słowa się zgadzają | Pracownicy pytają i opisowo, i o konkretne numery procedur, pa[REDACTED:generic-credential-uri]rafów czy dokumentów. Dl
+##### 229
+Jak połączyć dwa rankingi? Wynik RRF, k = 60 | Cosine similarity i ts_rank_cd mają różne skale, więc nie da się ich | F[REDACTED:generic-credential-uri]ment Wynik | po prostu dodać. Reciprocal Rank Fusion (RRF) korzysta tylko z | pozycji w rankingu: 1 D1 Warunki ugody 0,0325 | 1 | ​ RRF(d) = ​ 2 D3 Procedura P-017 0,0323 ∑k + rank r ​(d) r∈R | 3 D5 Archiwizacja 0,0313 | k tłumi przewagę pierwszych miejsc, często k = 60. | 4 D4 Rozliczanie rat 0,0161 | Pozycja Vector Full-text | 5 D2 Regulamin urlopowy 0,0159 | 1 D1 Warunki u
+##### 231
+Reranking: pytanie i f[REDACTED:generic-credential-uri]ment 100 000 | f[REDACTED:generic-credential-uri]mentów wczytane razem | bazieBi-encoder (embedding): pytanie i f[REDACTED:generic-credential-uri]ment zamieniane na wektory | osobno. Wektory f[REDACTED:generic-credential-uri]mentów są policzone wcześniej, więc | porównanie jest szybkie. | dense + full-textCross-encoder (reranker): dostaje parę pytanie + f[REDACTED:generic-credential-uri]ment i ocenia, | czy f[REDACTED:generic-credential-uri]ment odpowiada na pytanie. Dokładniej, ale trzeba go | uruchomić dla każdej pary. | 40 kandydatów | RRF | 10 kandydatów | cross-encoder | 4 f[REDACTED:generic-credential-uri]menty
+##### 239
+Okno kontekstu dzielą cztery | części [REDACTED:generic-credential-uri]/context.ts | export function buildContext( | Okno 8192 tokenów, f[REDACTED:generic-credential-uri]menty po ok. 400 tokenów (przykład): | chunks: RetrievedChunk[], maxChars = 12_000, | ) { | Część Tokeny | const sources = []; | instrukcje i pytanie 600 let used = 0; | for (const chunk of chunks) { | historia rozmowy 1 000 const source = { id: `S${sources.length + 1}`, | title: chunk.title, location: chunk.location, | f[REDACTED:generic-credential-uri]menty RAG: 8 × 400 3 200 text: chunk.content }; | const length =
+##### 251
+Retrieval evaluation: pytania z Przykład: trafne D1, D3, D5; top K = 3 (rankingi fikcyjne) | oczekiwanymi źródłami Metoda Top 3 Recall Precision | vector D1, D2, D4 33% 33% | const evaluationSet = [ | { question: 'Kto zatwierdza ugodę?', | hybrid D3, D1, D4 67% 67% | relevantDocuments: ['D1'] }, | { question: 'Jak zweryfikować rozmówcę?', | reranked D1, D3, D5 100% 100% relevantDocuments: ['D3'] }, | { question: 'Jak zakończyć windykację?', | relevantDocuments: ['D4'] }, Na pierwszym etapie (kan
+Shell cwd was reset to c:\Projects\sages-local-models-1226
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:33:56Z)**_
+
+Mam materiał na pytania. Instaluję reranker: `sentence-transformers` i `torch` w wersji CPU z indeksu PyTorcha, żeby nie ściągać kilku GB kół CUDA.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:07Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Install CPU torch and sentence-transformers, inspect API
+
+```bash
+cd /c/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/backend && cat >> pyproject.toml <<'EOF'
+
+# Torch tylko w wersji CPU (reranker; RERANK_DEVICE=cpu). Bez tego uv pobrałby koła CUDA (kilka GB).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+EOF
+uv add "sentence-transformers>=3.0" torch 2>&1 | tail -3 && uv pip list 2>/dev/null | grep -iE "^torch |sentence|transformers " && uv run python -c "
+import inspect, sentence_transformers as st
+from sentence_transformers import CrossEncoder
+print(st.__version__); print(inspect.signature(CrossEncoder.__init__)); print(inspect.signature(CrossEncoder.predict))"
+```
+
+```text
+ + tqdm==4.70.1
+ + transformers==5.27.0
+ + typer==0.29.3
+sentence-transformers    6.3.0
+torch                    2.15.0+cpu
+transformers             5.27.0
+6.3.0
+(self, model_name_or_path: 'str | None' = None, *, modules: 'list[nn.Module] | OrderedDict[str, nn.Module] | None' = None, device: 'str | None' = None, prompts: 'dict[str, str] | None' = None, default_prompt_name: 'str | None' = None, cache_folder: 'str | None' = None, trust_remote_code: 'bool' = False, revision: 'str | None' = None, local_files_only: 'bool' = False, token: 'bool | str | None' = None, model_kwargs: 'dict | None' = None, processor_kwargs: 'dict | None' = None, config_kwargs: 'dict | None' = None, use_kernels: 'bool' = False, kernel_config: 'KernelConfig | None' = None, model_card_data: 'CrossEncoderModelCardData | None' = None, backend: "Literal['torch', 'onnx', 'openvino']" = 'torch', num_labels: 'int | None' = None, max_length: 'int | None' = None, activation_fn: 'Callable | None' = None, keep_in_fp32_modules: 'list[str] | None' = None) -> 'None'
+(self, inputs: 'Sequence[PairInput] | PairInput', prompt_name: 'str | None' = None, prompt: 'str | None' = None, batch_size: 'int' = 32, show_progress_bar: 'bool | None' = None, activation_fn: 'Callable | None' = None, apply_softmax: 'bool | None' = False, convert_to_numpy: 'bool' = True, convert_to_tensor: 'bool' = False, device: 'str | list[str | torch.device] | None' = None, pool: "dict[Literal['input', 'output', 'processes'], Any] | None" = None, chunk_size: 'int | None' = None, **kwargs) -> 'list[torch.Tensor] | np.ndarray | torch.Tensor'
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:09Z)**_
+
+API `CrossEncoder` się zgadza (`max_length`, `predict(pairs)`). W tle pobieram model rerankera (~2,3 GB), a w tym czasie piszę kod.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:12Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Download and smoke-test reranker model
+
+```bash
+PYTHONIOENCODING=utf-8 uv run python -c "
+import time; t=time.time()
+from sentence_transformers import CrossEncoder
+m = CrossEncoder('BAAI/bge-reranker-v2-m3', device='cpu', max_length=512)
+print('load', round(time.time()-t,1), 's; activation', m.activation_fn)
+pairs = [('Ile kosztuje bilet miesięczny?', 'Cena biletu miesięcznego wynosi 120 zł.'), ('Ile kosztuje bilet miesięczny?', 'Kraków leży nad Wisłą.')]
+print(m.predict(pairs))
+" 2>&1 | grep -v Warning | tail -5
+```
+
+```text
+Command running in background with ID: bd59bf1eh. Output is being written to: C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\0f5e1d68-27fa-49ba-a213-65cfca1a543a\tasks\bd59bf1eh.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:12Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `./[REDACTED:generic-credential-uri]/backend/src/[REDACTED:generic-credential-uri]/config.py`
+
+```text
+1	"""Konfiguracja z .env / zmiennych środowiskowych (docs/[REDACTED:generic-credential-uri]-architecture.md, sekcja 11)."""
+2	
+3	from functools import lru_cache
+4	from pathlib import Path
+5	
+6	from pydantic import Field
+7	from pydantic_settings import BaseSettings, SettingsConfigDict
+8	
+9	
+10	class Settings(BaseSettings):
+11	    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+12	
+13	    database_url: str = "postgresql://[REDACTED:generic-credential-uri]:[REDACTED:generic-credential-uri]@localhost:5432/[REDACTED:generic-credential-uri]"
+14	    ollama_base_url: str = "http://localhost:11434"
+15	
+16	    chat_model: str = "qwen2.5:1.5b"
+17	    embed_model: str = "bge-m3"
+18	    embed_dim: int = 1024
+19	    embed_batch_size: int = Field(32, ge=1)
+20	
+21	    pdf_dir: Path = Path("../../data/pdfs")
+22	    chunk_size: int = Field(1000, ge=100)
+23	    chunk_overlap: int = Field(150, ge=0)
+24	
+25	
+26	@lru_cache
+27	def get_settings() -> Settings:
+28	    return Settings()
+29
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:20Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\config.py has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:20Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Połączenia z Postgresem (pgvector)."""
+
+from functools import lru_cache
+
+import psycopg
+from pgvector.psycopg import register_vector
+from psycopg_pool import ConnectionPool
+
+from [REDACTED:generic-credential-uri].config import get_settings
+
+
+def connect() -> psycopg.Connection:
+    """Synchroniczne połączenie z zarejestrowanym typem `vector` (dla CLI).
+
+    autocommit=True: transakcje otwieramy jawnie przez `conn.transaction()`.
+    """
+    conn = psycopg.connect(get_settings().database_url, autocommit=True)
+    register_vector(conn)
+    return conn
+
+
+def _configure(conn: psycopg.Connection) -> None:
+    conn.autocommit = True
+    register_vector(conn)
+
+
+@lru_cache
+def get_pool() -> ConnectionPool:
+    """Pula połączeń dla retrievalu (API, ewaluacja). Zamknij przez `get_pool().close()`."""
+    return ConnectionPool(
+        get_settings().database_url,
+        min_size=1,
+        max_size=10,
+        configure=_configure,
+        open=True,
+    )
+
+```
+
+```text
+The file c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\db.py has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:21Z)**_
+
+Teraz moduły retrievalu.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:52Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Wspólne typy etapów wyszukiwania."""
+
+from dataclasses import dataclass, field
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class Filters:
+    """Filtry po metadanych. Wartości w obrębie pola łączone przez OR, pola przez AND."""
+
+    sources: tuple[str, ...] = ()
+    categories: tuple[str, ...] = ()
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.sources or self.categories)
+
+    def where(self, alias: str = "c") -> tuple[str, dict]:
+        """F[REDACTED:generic-credential-uri]ment WHERE i parametry. SQL składany tylko ze stałych; wartości idą jako parametry."""
+        parts, params = ["TRUE"], {}
+        if self.sources:
+            parts.append(f"{alias}.metadata->>'source' = ANY(%(f_sources)s)")
+            params["f_sources"] = list(self.sources)
+        if self.categories:
+            parts.append(f"{alias}.metadata->>'category' = ANY(%(f_categories)s)")
+            params["f_categories"] = list(self.categories)
+        return " AND ".join(parts), params
+
+
+@dataclass
+class Candidate:
+    chunk_id: int
+    document_id: UUID
+    page: int
+    content: str
+    metadata: dict
+    # Wyniki etapów (None = kandydat nie przeszedł przez dany etap / nie pojawił się w gałęzi).
+    vector_rank: int | None = None
+    vector_distance: float | None = None
+    trigram_rank: int | None = None
+    trigram_score: float | None = None
+    rrf_score: float | None = None
+    rerank_score: float | None = None
+
+    @property
+    def source(self) -> str:
+        return self.metadata.get("source", "")
+
+
+@dataclass
+class RetrievalResult:
+    candidates: list[Candidate]
+    timings_ms: dict[str, float] = field(default_factory=dict)
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\retrieval\types.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:52Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Gałąź wektorowa: cosine distance na indeksie HNSW."""
+
+import numpy as np
+import psycopg
+
+from [REDACTED:generic-credential-uri].retrieval.types import Candidate, Filters
+
+
+def vector_search(
+    conn: psycopg.Connection,
+    query_vector: np.ndarray,
+    filters: Filters,
+    k: int,
+    ef_search: int,
+) -> list[Candidate]:
+    where, params = filters.where()
+    with conn.transaction():
+        # set_config(..., true) = SET LOCAL, ale przyjmuje parametry.
+        conn.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(max(ef_search, k)),))
+        # pgvector >= 0.8: przy filtrze HNSW skanuje dalej, zamiast zwrócić za mało wyników.
+        # relaxed_order może lekko pomieszać kolejność, więc sortujemy ponownie na zewnątrz.
+        conn.execute("SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)")
+        rows = conn.execute(
+            f"""
+            WITH ranked AS MATERIALIZED (
+                SELECT c.id, c.document_id, c.page, c.content, c.metadata,
+                       c.embedding <=> %(q)s AS distance
+                FROM chunks c
+                WHERE {where}
+                ORDER BY c.embedding <=> %(q)s
+                LIMIT %(k)s
+            )
+            SELECT * FROM ranked ORDER BY distance
+            """,
+            {"q": query_vector, "k": k, **params},
+        ).fetchall()
+    return [
+        Candidate(
+            chunk_id=r[0],
+            document_id=r[1],
+            page=r[2],
+            content=r[3],
+            metadata=r[4],
+            vector_rank=rank,
+            vector_distance=float(r[5]),
+        )
+        for rank, r in enumerate(rows, start=1)
+    ]
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\retrieval\vector.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:53Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Gałąź leksykalna: pg_trgm, dopasowanie per słowo z wagą IDF.
+
+Dlaczego per słowo: word_similarity(całe_pytanie, f[REDACTED:generic-credential-uri]ment) wymaga, żeby prawie całe pytanie
+wystąpiło w tekście ("ile kosztuje bilet" vs "Cena biletu..." = 0.28). Porównanie pojedynczych
+słów łapie odmianę ("bilet" vs "biletu" = 0.83), a waga IDF obniża znaczenie słów częstych.
+"""
+
+import re
+
+import psycopg
+
+from [REDACTED:generic-credential-uri].retrieval.types import Candidate, Filters
+
+# Krótka lista słów funkcyjnych; słowa < 3 znaków odpadają i tak.
+_STOPWORDS = frozenset(
+    """
+    ale ani albo bez był była było być będzie czy czym dla dlaczego gdy gdzie jak jaka jaki jakie
+    jakiej jakim jest jeśli kiedy kto która które który której których mają może można nad nie
+    oraz pod przed przez przy się są tak też tego tej ten tym jego jej ich ile czego co
+    wszystko jako lub nam ona one oni sobie tylko już jeszcze bardzo the and for with what how
+    """.split()
+)
+_WORD = re.compile(r"\w[\w-]*\w|\w", re.UNICODE)
+MAX_TERMS = 12
+
+
+def query_terms(query: str) -> list[str]:
+    terms: list[str] = []
+    for word in _WORD.findall(query.lower()):
+        if len(word) >= 3 and word not in _STOPWORDS and word not in terms:
+            terms.append(word)
+    return terms[:MAX_TERMS]
+
+
+def trigram_search(
+    conn: psycopg.Connection,
+    query: str,
+    filters: Filters,
+    k: int,
+    threshold: float,
+) -> list[Candidate]:
+    terms = query_terms(query)
+    if not terms:
+        return []
+    where, params = filters.where()
+    with conn.transaction():
+        conn.execute("SELECT set_config('pg_trgm.word_similarity_threshold', %s, true)", (str(threshold),))
+        # "<%%" to operator <% (word similarity) - %% bo psycopg używa % do parametrów.
+        # Waga słowa: ln(1 + N / df), df liczone wśród f[REDACTED:generic-credential-uri]mentów pasujących do słowa.
+        rows = conn.execute(
+            f"""
+            WITH terms AS (SELECT unnest(%(terms)s::text[]) AS term),
+            matches AS (
+                SELECT t.term, c.id, word_similarity(t.term, c.content) AS sim
+                FROM terms t
+                JOIN chunks c ON t.term <%% c.content
+                WHERE {where}
+            ),
+            weighted AS (
+                SELECT id,
+                       sim * ln(1 + (SELECT count(*) FROM chunks)::float
+                                    / count(*) OVER (PARTITION BY term)) AS w
+                FROM matches
+            ),
+            scored AS (
+                SELECT id, sum(w) AS score FROM weighted GROUP BY id
+                ORDER BY score DESC LIMIT %(k)s
+            )
+            SELECT c.id, c.document_id, c.page, c.content, c.metadata, s.score
+            FROM scored s JOIN chunks c ON c.id = s.id
+            ORDER BY s.score DESC, c.id
+            """,
+            {"terms": terms, "k": k, **params},
+        ).fetchall()
+    return [
+        Candidate(
+            chunk_id=r[0],
+            document_id=r[1],
+            page=r[2],
+            content=r[3],
+            metadata=r[4],
+            trigram_rank=rank,
+            trigram_score=float(r[5]),
+        )
+        for rank, r in enumerate(rows, start=1)
+    ]
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\retrieval\trigram.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:53Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Reciprocal Rank Fusion: łączy rankingi o różnych skalach, korzystając tylko z pozycji."""
+
+from dataclasses import replace
+
+from [REDACTED:generic-credential-uri].retrieval.types import Candidate
+
+
+def rrf_fuse(vector: list[Candidate], trigram: list[Candidate], k: int, limit: int) -> list[Candidate]:
+    merged: dict[int, Candidate] = {}
+    for c in vector:
+        merged[c.chunk_id] = replace(c)
+    for c in trigram:
+        if c.chunk_id in merged:
+            merged[c.chunk_id].trigram_rank = c.trigram_rank
+            merged[c.chunk_id].trigram_score = c.trigram_score
+        else:
+            merged[c.chunk_id] = replace(c)
+
+    for c in merged.values():
+        c.rrf_score = sum(1.0 / (k + rank) for rank in (c.vector_rank, c.trigram_rank) if rank is not None)
+
+    return sorted(merged.values(), key=lambda c: c.rrf_score, reverse=True)[:limit]
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\retrieval\hybrid.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:35:53Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Reranker (cross-encoder) uruchamiany w procesie. Model ładowany leniwie, raz na proces."""
+
+import threading
+from dataclasses import replace
+
+from [REDACTED:generic-credential-uri].retrieval.types import Candidate
+
+
+class Reranker:
+    def __init__(self, model_name: str, device: str = "cpu", max_length: int = 512) -> None:
+        self.model_name = model_name
+        self.device = device
+        self.max_length = max_length
+        self._model = None
+        self._lock = threading.Lock()
+
+    def load(self):
+        if self._model is None:
+            with self._lock:
+                if self._model is None:
+                    # Import tutaj: torch ładuje się kilka sekund, niepotrzebnie dla ingestu.
+                    from sentence_transformers import CrossEncoder
+
+                    # Dla modeli z jednym wyjściem CrossEncoder stosuje sigmoid -> wynik 0..1.
+                    self._model = CrossEncoder(
+                        self.model_name, device=self.device, max_length=self.max_length
+                    )
+        return self._model
+
+    def rerank(
+        self,
+        query: str,
+        candidates: list[Candidate],
+        top_k: int,
+        min_score: float | None = None,
+    ) -> list[Candidate]:
+        if not candidates:
+            return []
+        scores = self.load().predict([(query, c.content) for c in candidates], batch_size=16)
+        ranked = [replace(c, rerank_score=float(s)) for c, s in zip(candidates, scores, strict=True)]
+        ranked.sort(key=lambda c: c.rerank_score, reverse=True)
+        if min_score is not None:
+            ranked = [c for c in ranked if c.rerank_score >= min_score]
+        return ranked[:top_k]
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\retrieval\rerank.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:36:08Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""Złożenie etapów: wektor + trigramy -> RRF -> reranker (docs/[REDACTED:generic-credential-uri]-architecture.md, sekcja 7).
+
+`HybridRetriever.search(mode=...)` pozwala uruchomić każdy wariant osobno (ewaluacja),
+a `RagRetriever` opakowuje całość jako `BaseRetriever` z LangChain (graf czatu, etap 3).
+"""
+
+import time
+from contextlib import contextmanager
+from typing import Literal
+
+import numpy as np
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
+from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
+from langchain_core.retrievers import BaseRetriever
+from langchain_ollama import OllamaEmbeddings
+from psycopg_pool import ConnectionPool
+from pydantic import ConfigDict
+
+from [REDACTED:generic-credential-uri].config import Settings, get_settings
+from [REDACTED:generic-credential-uri].db import get_pool
+from [REDACTED:generic-credential-uri].retrieval.hybrid import rrf_fuse
+from [REDACTED:generic-credential-uri].retrieval.rerank import Reranker
+from [REDACTED:generic-credential-uri].retrieval.trigram import trigram_search
+from [REDACTED:generic-credential-uri].retrieval.types import Candidate, Filters, RetrievalResult
+from [REDACTED:generic-credential-uri].retrieval.vector import vector_search
+
+Mode = Literal["vector", "trigram", "hybrid", "rerank"]
+MODES: tuple[Mode, ...] = ("vector", "trigram", "hybrid", "rerank")
+
+
+@contextmanager
+def _timed(timings: dict[str, float], name: str):
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        timings[name] = round((time.perf_counter() - started) * 1000, 1)
+
+
+class HybridRetriever:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        pool: ConnectionPool | None = None,
+        embeddings: Embeddings | None = None,
+        reranker: Reranker | None = None,
+    ) -> None:
+        self.settings = settings or get_settings()
+        s = self.settings
+        self.pool = pool or get_pool()
+        self.embeddings = embeddings or OllamaEmbeddings(model=s.embed_model, base_url=s.ollama_base_url)
+        self.reranker = reranker or Reranker(s.rerank_model, s.rerank_device, s.rerank_max_length)
+
+    def search(
+        self,
+        query: str,
+        filters: Filters | None = None,
+        mode: Mode = "rerank",
+        top_k: int | None = None,
+        min_score: float | None = None,
+    ) -> RetrievalResult:
+        """Zwraca top_k kandydatów (domyślnie FINAL_K) wybraną metodą."""
+        s = self.settings
+        filters = filters or Filters()
+        top_k = top_k or s.final_k
+        timings: dict[str, float] = {}
+
+        vec: list[Candidate] = []
+        tri: list[Candidate] = []
+        with self.pool.connection() as conn:
+            if mode != "trigram":
+                with _timed(timings, "embed"):
+                    q = np.asarray(self.embeddings.embed_query(query), dtype=np.float32)
+                k = top_k if mode == "vector" else s.retrieve_k_vector
+                with _timed(timings, "vector"):
+                    vec = vector_search(conn, q, filters, k, s.hnsw_ef_search)
+            if mode != "vector":
+                k = top_k if mode == "trigram" else s.retrieve_k_trigram
+                with _timed(timings, "trigram"):
+                    tri = trigram_search(conn, query, filters, k, s.trigram_threshold)
+
+        if mode == "vector":
+            return RetrievalResult(vec, timings)
+        if mode == "trigram":
+            return RetrievalResult(tri, timings)
+
+        limit = top_k if mode == "hybrid" else max(s.rerank_candidates, top_k)
+        fused = rrf_fuse(vec, tri, s.rrf_k, limit)
+        if mode == "hybrid":
+            return RetrievalResult(fused, timings)
+
+        with _timed(timings, "rerank"):
+            ranked = self.reranker.rerank(query, fused, top_k, min_score)
+        return RetrievalResult(ranked, timings)
+
+
+def candidate_to_document(c: Candidate) -> Document:
+    return Document(
+        page_content=c.content,
+        metadata={
+            **c.metadata,
+            "chunk_id": c.chunk_id,
+            "document_id": str(c.document_id),
+            "page": c.page,
+            "vector_rank": c.vector_rank,
+            "trigram_rank": c.trigram_rank,
+            "rrf_score": c.rrf_score,
+            "rerank_score": c.rerank_score,
+        },
+    )
+
+
+class RagRetriever(BaseRetriever):
+    """Adapter LangChain: `retriever.invoke("pytanie")` -> list[Document]."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    hybrid: HybridRetriever
+    filters: Filters = Filters()
+    mode: Mode = "rerank"
+    top_k: int | None = None
+
+    def _get_relevant_documents(
+        self, query: str, *, run_manager: CallbackManagerForRetrieverRun
+    ) -> list[Document]:
+        s = self.hybrid.settings
+        result = self.hybrid.search(
+            query, self.filters, self.mode, self.top_k, min_score=s.rerank_min_score
+        )
+        return [candidate_to_document(c) for c in result.candidates]
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\retrieval\retriever.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:36:11Z)**_
+
+<think><details><summary>Thought Process</summary>
+Przygotowuję zestaw pytań ewaluacyjnych i skrypt `[REDACTED:generic-credential-uri]-eval`: część pytań jest sformułowana inaczej niż na slajdach, a część to dokładne identyfikatory, np. „P-017” czy „Lab 39”, które sprawdzą gałąź trigramową.
+
+</details></think>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:36:52Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```jsonl
+{"id": "q01", "type": "semantic", "question": "Dlaczego przy wielu użytkownikach i długich dokumentach w prompcie kończy się pamięć GPU?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [9]}]}
+{"id": "q02", "type": "semantic", "question": "Którego serwera inferencji użyć, gdy model ma obsługiwać wiele osób naraz na serwerze z GPU?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [16]}]}
+{"id": "q03", "type": "semantic", "question": "Ile gigabajtów zajmują wagi modelu 7B w połowicznej precyzji FP16?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [19]}]}
+{"id": "q04", "type": "semantic", "question": "Czy model 32B skwantyzowany do 4 bitów zmieści się w 128 GB pamięci?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [20]}]}
+{"id": "q05", "type": "semantic", "question": "Na czym polega wspólne przetwarzanie wielu zapytań w tych samych iteracjach GPU?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [30]}]}
+{"id": "q06", "type": "semantic", "question": "Ile tokenów na sekundę trzeba wygenerować dla stu pracowników, z których aktywnych jest 30%?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [35]}]}
+{"id": "q07", "type": "semantic", "question": "Czy model sam zapamiętuje wcześniejsze wiadomości z rozmowy?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [46]}]}
+{"id": "q08", "type": "semantic", "question": "W jaki sposób runtime wymusza, żeby odpowiedź była zgodna ze schematem JSON?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [53, 54]}]}
+{"id": "q09", "type": "semantic", "question": "Kto naprawdę uruchamia funkcję, o którą prosi model podczas tool calling?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [58, 61]}]}
+{"id": "q10", "type": "semantic", "question": "Jakie są klasy poufności danych i gdzie wolno przetwarzać dane klientów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [82]}]}
+{"id": "q11", "type": "semantic", "question": "Jakimi metodami wykrywać dane osobowe w tekście?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [85]}]}
+{"id": "q12", "type": "semantic", "question": "Czym różni się pseudonimizacja od maskowania danych?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [90]}]}
+{"id": "q13", "type": "keyword", "question": "Co oznaczają skróty PDP i PEP?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [97]}]}
+{"id": "q14", "type": "semantic", "question": "Czym jest atak, w którym polecenie dla modelu jest ukryte w dokumencie od klienta?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [107]}]}
+{"id": "q15", "type": "keyword", "question": "Lab 39 izolacja sieci", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [121]}]}
+{"id": "q16", "type": "semantic", "question": "Dlaczego uśrednianie średnich z zespołów daje zły wynik na sprawę?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [152]}]}
+{"id": "q17", "type": "semantic", "question": "Jak sprawić, żeby baza sama filtrowała wiersze, nawet gdy zapytanie zapomni o warunku WHERE?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [174, 175, 176]}]}
+{"id": "q18", "type": "semantic", "question": "Jak odejmując dozwolone wyniki można odtworzyć ukrytą wartość jednego zespołu?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [178]}]}
+{"id": "q19", "type": "semantic", "question": "Czym RAG różni się od dotrenowania modelu na własnych danych?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [195]}]}
+{"id": "q20", "type": "semantic", "question": "Czym różni się podobieństwo kosinusowe od iloczynu skalarnego?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [200]}]}
+{"id": "q21", "type": "semantic", "question": "Kiedy przy parsowaniu PDF warto włączyć rozpoznawanie tekstu ze skanu?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [213]}]}
+{"id": "q22", "type": "semantic", "question": "Jaki rozmiar f[REDACTED:generic-credential-uri]mentu i jaki overlap przyjąć na początek przy dzieleniu dokumentów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [215, 216]}]}
+{"id": "q23", "type": "keyword", "question": "HNSW czy IVFFlat?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [224]}]}
+{"id": "q24", "type": "semantic", "question": "Ile miejsca na dysku zajmie pięć milionów wektorów o wymiarze 1024?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [226]}]}
+{"id": "q25", "type": "keyword", "question": "Procedura P-017 i kod błędu E-42", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [227]}]}
+{"id": "q26", "type": "semantic", "question": "Jak połączyć ranking z wyszukiwania wektorowego i pełnotekstowego, skoro mają różne skale?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [229, 230]}]}
+{"id": "q27", "type": "semantic", "question": "Czym różni się cross-encoder od bi-encodera przy ocenie f[REDACTED:generic-credential-uri]mentów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [231, 232]}]}
+{"id": "q28", "type": "semantic", "question": "Jak podzielić okno kontekstu między instrukcje, historię rozmowy i f[REDACTED:generic-credential-uri]menty dokumentów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [239]}]}
+{"id": "q29", "type": "semantic", "question": "Jak zmierzyć jakość wyszukiwania na zestawie pytań z oczekiwanymi źródłami?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [251, 252]}]}
+{"id": "q30", "type": "keyword", "question": "saldo sprawy DEMO-007", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [171]}]}
+{"id": "q31", "type": "semantic", "question": "Ile kosztuje bilet miesięczny?", "expected": [{"source": "cennik.pdf", "pages": [1]}]}
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\eval\questions.jsonl (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:36:52Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```python
+"""[REDACTED:generic-credential-uri]-eval: metryki retrievalu dla wariantów wyszukiwania (FR-18, FR-19).
+
+    uv run [REDACTED:generic-credential-uri]-eval                          # wszystkie warianty, ../eval/questions.jsonl
+    uv run [REDACTED:generic-credential-uri]-eval --modes hybrid rerank    # wybrane warianty
+    uv run [REDACTED:generic-credential-uri]-eval --misses                 # pokaż pytania bez trafienia w top-K
+
+Trafienie = kandydat z tego samego pliku (source) i jednej z oczekiwanych stron.
+Pytania z "filters" w JSONL są wyszukiwane z tymi filtrami.
+"""
+
+import argparse
+import json
+import statistics
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from [REDACTED:generic-credential-uri].config import get_settings
+from [REDACTED:generic-credential-uri].db import get_pool
+from [REDACTED:generic-credential-uri].retrieval.retriever import MODES, HybridRetriever
+from [REDACTED:generic-credential-uri].retrieval.types import Candidate, Filters
+
+
+@dataclass
+class Question:
+    id: str
+    question: str
+    expected: list[dict]
+    type: str = "semantic"
+    filters: dict = field(default_factory=dict)
+
+    def is_relevant(self, c: Candidate) -> bool:
+        return any(c.source == e["source"] and c.page in e["pages"] for e in self.expected)
+
+
+def load_questions(path: Path) -> list[Question]:
+    with path.open(encoding="utf-8") as f:
+        return [Question(**json.loads(line)) for line in f if line.strip()]
+
+
+def first_relevant_rank(q: Question, candidates: list[Candidate]) -> int | None:
+    return next((i for i, c in enumerate(candidates, start=1) if q.is_relevant(c)), None)
+
+
+def percentile(values: list[float], p: float) -> float:
+    if len(values) < 2:
+        return values[0] if values else 0.0
+    return statistics.quantiles(values, n=100, method="inclusive")[int(p) - 1]
+
+
+def summarize(ranks: list[int | None], latencies: list[float], k: int, hit_k: int) -> dict:
+    n = len(ranks)
+    return {
+        "hit@1": sum(1 for r in ranks if r == 1) / n,
+        f"hit@{hit_k}": sum(1 for r in ranks if r is not None and r <= hit_k) / n,
+        f"hit@{k}": sum(1 for r in ranks if r is not None) / n,
+        f"mrr@{k}": sum(1 / r for r in ranks if r is not None) / n,
+        "p50_ms": round(percentile(latencies, 50), 1),
+        "p95_ms": round(percentile(latencies, 95), 1),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    settings = get_settings()
+    parser = argparse.ArgumentParser(prog="[REDACTED:generic-credential-uri]-eval", description="Ewaluacja retrievalu.")
+    parser.add_argument("--questions", type=Path, default=Path("../eval/questions.jsonl"))
+    parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
+    parser.add_argument("--k", type=int, default=10, help="długość listy wyników (MRR@k, hit@k)")
+    parser.add_argument("--out", type=Path, default=Path("../eval/results"))
+    parser.add_argument("--misses", action="store_true", help="wypisz pytania bez trafienia")
+    args = parser.parse_args(argv)
+
+    questions = load_questions(args.questions)
+    hit_k = settings.final_k
+    retriever = HybridRetriever(settings)
+
+    if "rerank" in args.modes:
+        print(f"Ładowanie rerankera {settings.rerank_model} ({settings.rerank_device})...")
+        retriever.reranker.load()
+    retriever.search("rozgrzewka", mode="vector")  # pierwsze wywołanie Ollamy ładuje model
+
+    results: dict[str, dict] = {}
+    per_question: dict[str, dict] = {q.id: {"question": q.question, "type": q.type} for q in questions}
+    try:
+        for mode in args.modes:
+            ranks, latencies = [], []
+            for q in questions:
+                filters = Filters(
+                    sources=tuple(q.filters.get("sources", ())),
+                    categories=tuple(q.filters.get("categories", ())),
+                )
+                res = retriever.search(q.question, filters, mode=mode, top_k=args.k)
+                rank = first_relevant_rank(q, res.candidates)
+                ranks.append(rank)
+                latencies.append(sum(res.timings_ms.values()))
+                top = res.candidates[0] if res.candidates else None
+                per_question[q.id][mode] = {
+                    "rank": rank,
+                    "top1": f"{top.source}#{top.page}" if top else None,
+                    "timings_ms": res.timings_ms,
+                }
+            results[mode] = summarize(ranks, latencies, args.k, hit_k)
+            by_type = {}
+            for t in sorted({q.type for q in questions}):
+                idx = [i for i, q in enumerate(questions) if q.type == t]
+                by_type[t] = summarize([ranks[i] for i in idx], [latencies[i] for i in idx], args.k, hit_k)
+            results[mode]["by_type"] = by_type
+    finally:
+        get_pool().close()
+
+    # Tabela
+    metric_keys = [k for k in next(iter(results.values())) if k != "by_type"]
+    header = f"{'wariant':<10}" + "".join(f"{m:>10}" for m in metric_keys)
+    print(f"\n{len(questions)} pytań, lista top-{args.k}\n")
+    print(header)
+    print("-" * len(header))
+    for mode, r in results.items():
+        cells = "".join(f"{r[m]:>10.0f}" if m.endswith("_ms") else f"{r[m]:>10.2f}" for m in metric_keys)
+        print(f"{mode:<10}{cells}")
+    print("\nMRR wg typu pytania:")
+    for mode, r in results.items():
+        cells = "  ".join(f"{t}={v[f'mrr@{args.k}']:.2f}" for t, v in r["by_type"].items())
+        print(f"  {mode:<10}{cells}")
+
+    if args.misses:
+        print(f"\nBez trafienia w top-{hit_k}:")
+        for qid, data in per_question.items():
+            missed = [m for m in args.modes if (data[m]["rank"] or 999) > hit_k]
+            if missed:
+                ranks_txt = ", ".join(f"{m}={data[m]['rank']}" for m in args.modes)
+                print(f"  {qid} [{data['type']}] {data['question']}\n      {ranks_txt}")
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    out_file = args.out / f"{datetime.now():%Y%m%d-%H%M%S}.json"
+    snapshot = settings.model_dump(
+        include={
+            "embed_model", "chunk_size", "chunk_overlap", "retrieve_k_vector", "retrieve_k_trigram",
+            "hnsw_ef_search", "trigram_threshold", "rrf_k", "rerank_candidates", "rerank_model",
+        }
+    )  # fmt: skip
+    out_file.write_text(
+        json.dumps(
+            {"settings": snapshot, "k": args.k, "results": results, "questions": per_question},
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print(f"\nZapisano {out_file}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend\src\[REDACTED:generic-credential-uri]\eval\run_eval.py (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:36:53Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Register [REDACTED:generic-credential-uri]-eval, lint, check reranker download
+
+`touch src/[REDACTED:generic-credential-uri]/retrieval/__init__.py src/[REDACTED:generic-credential-uri]/eval/__init__.py && sed -i 's|^[REDACTED:generic-credential-uri]-ingest = "[REDACTED:generic-credential-uri].ingest.cli:main"$|[REDACTED:generic-credential-uri]-ingest = "[REDACTED:generic-credential-uri].ingest.cli:main"\n[REDACTED:generic-credential-uri]-eval = "[REDACTED:generic-credential-uri].eval.run_eval:main"|' pyproject.toml && printf 'results/\n' > ../eval/.gitignore && uv sync 2>&1 | tail -1 && uv run ruff format src && uv run ruff check src --fix; cat "C:/Users/ev45i/AppData/Local/Temp/claude/b116b9138d39ba8c/0f5e1d68-27fa-49ba-a213-65cfca1a543a/tasks/bd59bf1eh.output" | tail -4`
+
+```text
+ ~ [REDACTED:generic-credential-uri]==0.1.0 (from file:///C:/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/backend)
+1 file reformatted, 16 files left unchanged
+E501 Line too long (580 > 110)
+  --> src\[REDACTED:generic-credential-uri]\retrieval\trigram.py:16:111
+   |
+14 | …
+15 | …
+16 | …", "gdy", "gdzie", "jak", "jaka", "jaki", "jakie",…, "the", "and", "for", "with", "what", "how"]
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^…^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+17 | …
+18 | …
+   |
+
+Found 2 errors (1 fixed, 1 remaining).
+load 85.2 s; activation Sigmoid()
+[9.6966785e-01 1.6181808e-05]
+
+[exited with code 0]
+[This command modified 3 files you've previously read: src\[REDACTED:generic-credential-uri]\retrieval\retriever.py, src\[REDACTED:generic-credential-uri]\retrieval\trigram.py, pyproject.toml. Call Read before editing.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:36:57Z)**_
+
+<think><details><summary>Thought Process</summary>
+Reranker zwraca poprawne wyniki (0,97 dla pasującej pary, 0,00002 dla niepasującej), a pierwsze ładowanie trwa 85 s. Przywracam czytelną listę stop-słów, którą Ruff z `--fix` zwinął do jednej linii, i wyłączam regułę SIM905.
+
+</details></think>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:37:01Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Restore stopword block, ignore SIM905, re-lint
+
+```bash
+uv run python - <<'EOF'
+import re, pathlib
+p = pathlib.Path("src/[REDACTED:generic-credential-uri]/retrieval/trigram.py")
+t = p.read_text(encoding="utf-8")
+new = '''_STOPWORDS = frozenset(
+    """
+    ale ani albo bez był była było być będzie czy czym dla dlaczego gdy gdzie jak jaka jaki jakie
+    jakiej jakim jest jeśli kiedy kto która które który której których mają może można nad nie
+    oraz pod przed przez przy się są tak też tego tej ten tym jego jej ich ile czego co
+    wszystko jako lub nam ona one oni sobie tylko już jeszcze bardzo the and for with what how
+    """.split()
+)'''
+t = re.sub(r"_STOPWORDS = frozenset\(\n    \[.*?\]\n\)", lambda m: new, t, flags=re.S)
+p.write_text(t, encoding="utf-8")
+EOF
+sed -i 's|^select = \["E", "F", "I", "UP", "B", "SIM"\]$|select = ["E", "F", "I", "UP", "B", "SIM"]\nignore = ["SIM905"]  # """...""".split() dla list słów jest czytelniejsze|' pyproject.toml && uv run ruff check src && uv run ruff format --check src && sed -n 14,24p src/[REDACTED:generic-credential-uri]/retrieval/trigram.py
+```
+
+```text
+   Building [REDACTED:generic-credential-uri] @ file:///C:/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/backend
+      Built [REDACTED:generic-credential-uri] @ file:///C:/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/backend
+Uninstalled 1 package in 2ms
+Installed 1 package in 58ms
+All checks passed!
+17 files already formatted
+# Krótka lista słów funkcyjnych; słowa < 3 znaków odpadają i tak.
+_STOPWORDS = frozenset(
+    """
+    ale ani albo bez był była było być będzie czy czym dla dlaczego gdy gdzie jak jaka jaki jakie
+    jakiej jakim jest jeśli kiedy kto która które który której których mają może można nad nie
+    oraz pod przed przez przy się są tak też tego tej ten tym jego jej ich ile czego co
+    wszystko jako lub nam ona one oni sobie tylko już jeszcze bardzo the and for with what how
+    """.split()
+)
+_WORD = re.compile(r"\w[\w-]*\w|\w", re.UNICODE)
+MAX_TERMS = 12
+[This command modified 2 files you've previously read: src\[REDACTED:generic-credential-uri]\retrieval\trigram.py, pyproject.toml. Call Read before editing.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:37:02Z)**_
+
+Najpierw szybki test na przypadku „bilet”, który w etapie 1 nie działał. Potem pełna ewaluacja.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:37:15Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Smoke-test trigram fix, hybrid and filters
+
+```bash
+PYTHONIOENCODING=utf-8 uv run python -c "
+from [REDACTED:generic-credential-uri].retrieval.retriever import HybridRetriever
+from [REDACTED:generic-credential-uri].retrieval.types import Filters
+from [REDACTED:generic-credential-uri].retrieval.trigram import query_terms
+r = HybridRetriever()
+for q in ['ile kosztuje bilet', 'Procedura P-017 i kod błędu E-42']:
+    print(q, '->', query_terms(q))
+    for mode in ['trigram', 'hybrid']:
+        res = r.search(q, mode=mode, top_k=3)
+        print(' ', mode, [(c.source, c.page, round(c.trigram_score or 0, 2), c.vector_rank) for c in res.candidates], res.timings_ms)
+res = r.search('Ollama w Dockerze', Filters(categories=('szkolenie',)), mode='vector', top_k=3)
+print('filtr szkolenie:', [(c.source, c.page) for c in res.candidates])
+res = r.search('Ollama w Dockerze', Filters(sources=('cennik.pdf',)), mode='vector', top_k=3)
+print('filtr cennik:', [(c.source, c.page) for c in res.candidates])
+" 2>&1 | grep -v Warning
+```
+
+```text
+ile kosztuje bilet -> ['kosztuje', 'bilet']
+  trigram [('cennik.pdf', 1, 4.68, None), ('szkolenie/slajdy.pdf', 19, 2.24, None), ('szkolenie/slajdy.pdf', 65, 2.24, None)] {'trigram': 146.2}
+  hybrid [('cennik.pdf', 1, 4.68, 1), ('szkolenie/slajdy.pdf', 180, 0, 2), ('szkolenie/slajdy.pdf', 19, 2.24, None)] {'embed': 1785.5, 'vector': 6.7, 'trigram': 62.8}
+Procedura P-017 i kod błędu E-42 -> ['procedura', 'p-017', 'kod', 'błędu', 'e-42']
+  trigram [('szkolenie/slajdy.pdf', 227, 15.27, None), ('szkolenie/slajdy.pdf', 229, 7.54, None), ('szkolenie/slajdy.pdf', 259, 5.39, None)] {'trigram': 178.5}
+  hybrid [('szkolenie/slajdy.pdf', 227, 15.27, 1), ('szkolenie/slajdy.pdf', 172, 2.61, 3), ('szkolenie/slajdy.pdf', 126, 2.72, 16)] {'embed': 165.1, 'vector': 6.8, 'trigram': 180.7}
+filtr szkolenie: [('szkolenie/slajdy.pdf', 11), ('szkolenie/slajdy.pdf', 121), ('szkolenie/slajdy.pdf', 137)]
+filtr cennik: [('cennik.pdf', 1)]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:37:17Z)**_
+
+Trigramy działają per słowo: `cennik.pdf` jest pierwszy, a P-017 trafia w stronę 227. Filtry też działają. Uruchamiam pełną ewaluację na 31 pytaniach i 4 wariantach.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:19Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Run full retrieval evaluation
+
+`uv run [REDACTED:generic-credential-uri]-eval --misses 2>&1 | grep -v -i warning`
+
+```text
+Command did not complete within its 600s timeout and was moved to the background (ID: burgos0vy). Output is being written to: C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\0f5e1d68-27fa-49ba-a213-65cfca1a543a\tasks\burgos0vy.output. You will be notified when it completes. It is running now: do not start a second copy while it runs. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:23Z)**_
+
+Ewaluacja trwa ponad 10 minut i przeszła w tło. Podejrzewam reranker na CPU: 31 pytań × 20 par na modelu ~568M parametrów. Sprawdzam sprzęt, żeby ocenić opcje.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:28Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check GPU and CPU specs
+
+`nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv 2>&1 | head -3; powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Select-Object -First 1 Name,NumberOfCores,NumberOfLogicalProcessors | Format-List | Out-String).Trim()"`
+
+```text
+name, memory.total [MiB], memory.used [MiB]
+NVIDIA GeForce RTX 3060 Laptop GPU, 6144 MiB, 2613 MiB
+Name                      : 12th Gen Intel(R) Core(TM) i9-12900HK
+NumberOfCores             : 14
+NumberOfLogicalProcessors : 20
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:31Z)**_
+
+RTX 3060 Laptop z 6 GB VRAM (2,6 GB zajmuje Ollama) i i9-12900HK. Czekam na wyniki, żeby zobaczyć faktyczne czasy rerankera.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:32Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\0f5e1d68-27fa-49ba-a213-65cfca1a543a\tasks\burgos0vy.output`
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:35Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="ToolSearch"><details>
+<summary>Tool use: **ToolSearch**</summary>
+
+**Input:**
+
+- query: `select:Monitor`
+
+**Result:**
+
+```
+
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:39Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="Monitor"><details>
+<summary>Tool use: **Monitor**</summary>
+[REDACTED:generic-credential-uri]-eval: oczekiwanie na plik wyników
+
+```text
+Monitor started (task baktul9u2, expires in 30m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:41Z)**_
+
+W czasie ewaluacji aktualizuję architekturę: gałąź trigramowa działa teraz per słowo z wagą IDF, a retrieval jest synchroniczny z pulą połączeń.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:45Z)**_
+
+<tool-use data-tool-type="search" data-tool-name="Grep"><details>
+<summary>Tool use: **Grep**</summary>
+ path `./docs/[REDACTED:generic-credential-uri]-architecture.md` pattern `Trigramy \||Każdy wariant|Zależności między modułami`
+
+```text
+66:Zależności między modułami idą w jedną stronę: `api → graph → retrieval → db`, a `ingest → db`. Moduł `retrieval` nie zna LangGraph, więc korzysta z niego również `[REDACTED:generic-credential-uri]-eval`.
+168:| Trigramy | `WHERE :q <% content ORDER BY word_similarity(:q, content) DESC` | `RETRIEVE_K_TRIGRAM=30` |
+172:Każdy wariant (wektor, trigramy, hybryda, hybryda + rerank) da się wywołać osobno, bo korzysta z niego `[REDACTED:generic-credential-uri]-eval`.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:47Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `./docs/[REDACTED:generic-credential-uri]-architecture.md`
+
+```text
+160	`metadata` w `chunks` jest celowo zdenormalizowane (kopia pól dokumentu), żeby filtr był pojedynczym `metadata @> '{...}'` bez JOIN-a w zapytaniu wektorowym.
+161	
+162	## 7. Wyszukiwanie hybrydowe
+163	
+164	| Krok | Implementacja | Parametr (`.env`) |
+165	|---|---|---|
+166	| Filtr | `WHERE metadata @> :filter` (źródła / kategorie, OR w obrębie pola) | – |
+167	| Wektor | `ORDER BY embedding <=> :q`; przy filtrze `SET LOCAL hnsw.iterative_scan = relaxed_order` | `RETRIEVE_K_VECTOR=30` |
+168	| Trigramy | `WHERE :q <% content ORDER BY word_similarity(:q, content) DESC` | `RETRIEVE_K_TRIGRAM=30` |
+169	| Fuzja | RRF: `Σ 1 / (RRF_K + rank)` | `RRF_K=60`, `RERANK_CANDIDATES=20` |
+170	| Rerank | `CrossEncoder("BAAI/bge-reranker-v2-m3").predict(pairs)` w `run_in_threadpool` | `FINAL_K=5`, `RERANK_MIN_SCORE` |
+171	
+172	Każdy wariant (wektor, trigramy, hybryda, hybryda + rerank) da się wywołać osobno, bo korzysta z niego `[REDACTED:generic-credential-uri]-eval`.
+173
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:58Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\docs\[REDACTED:generic-credential-uri]-architecture.md has been updated successfully.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:47:58Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\0f5e1d68-27fa-49ba-a213-65cfca1a543a\tasks\burgos0vy.output`
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:48:03Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Add retrieval settings to .env.example
+
+```bash
+cat >> .env.example <<'EOF'
+
+# Retrieval (docs/[REDACTED:generic-credential-uri]-architecture.md, sekcja 7)
+RETRIEVE_K_VECTOR=30
+RETRIEVE_K_TRIGRAM=30
+HNSW_EF_SEARCH=100
+TRIGRAM_THRESHOLD=0.5
+RRF_K=60
+RERANK_CANDIDATES=20
+FINAL_K=5
+
+# Reranker w procesie (sentence-transformers). Pierwsze uruchomienie pobiera model z Hugging Face (~2,3 GB).
+RERANK_MODEL=BAAI/bge-reranker-v2-m3
+RERANK_DEVICE=cpu
+RERANK_MAX_LENGTH=512
+# Wynik 0..1 po sigmoidzie; puste = bez progu
+RERANK_MIN_SCORE=
+EOF
+grep -n "RERANK_MIN_SCORE=0.0\|RRF_K=60" ../../docs/[REDACTED:generic-credential-uri]-architecture.md
+```
+
+```text
+169:| Fuzja | RRF: `Σ 1 / (RRF_K + rank)` | `RRF_K=60`, `RERANK_CANDIDATES=20` |
+263:RRF_K=60
+266:RERANK_MIN_SCORE=0.0
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:48:05Z)**_
+
+Pusta wartość `RERANK_MIN_SCORE=` wywaliłaby walidację pydantic, gdyby ktoś skopiował plik do `.env`, więc ją zakomentowuję.
+
+_**Agent (claude-opus-5-5 2026-12-09 13:48:09Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Comment out empty min score in env examples
+
+`sed -i 's|^# Wynik 0..1 po sigmoidzie; puste = bez progu$|# Próg wyniku 0..1 (po sigmoidzie); domyślnie brak progu|; s|^RERANK_MIN_SCORE=$|# RERANK_MIN_SCORE=0.1|' .env.example && sed -i 's|^RERANK_MIN_SCORE=0.0$|# RERANK_MIN_SCORE=0.1\nHNSW_EF_SEARCH=100\nTRIGRAM_THRESHOLD=0.5\nRERANK_MAX_LENGTH=512|' ../../docs/[REDACTED:generic-credential-uri]-architecture.md && tail -3 .env.example`
+
+```text
+RERANK_MAX_LENGTH=512
+# Próg wyniku 0..1 (po sigmoidzie); domyślnie brak progu
+# RERANK_MIN_SCORE=0.1
+[This command modified 2 files you've previously read: .env.example, ..\..\docs\[REDACTED:generic-credential-uri]-architecture.md. Call Read before editing.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:48:10Z)**_
+
+Czekam na wynik ewaluacji (monitor powiadomi o zakończeniu).
+
+_**Agent (claude-opus-5-5 2026-12-09 13:48:11Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Wait until evaluation results file appears
+
+`cd /c/Projects/sages-local-models-1226/[REDACTED:generic-credential-uri]/eval; until ls results/*.json >/dev/null 2>&1; do sleep 5; done; ls results`
+
+```text
+Command running in background with ID: bps46cdna. Output is being written to: C:\Users\ev45i\AppData\Local\Temp\claude\b116b9138d39ba8c\0f5e1d68-27fa-49ba-a213-65cfca1a543a\tasks\bps46cdna.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.
+Session cwd remains c:\Projects\sages-local-models-1226\[REDACTED:generic-credential-uri]\backend; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 13:48:12Z)**_
+
+Ewaluacja wciąż działa w tle. Odezwę się z wynikami, gdy się skończy.

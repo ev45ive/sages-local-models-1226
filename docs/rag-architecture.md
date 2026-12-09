@@ -163,13 +163,17 @@ erDiagram
 
 | Krok | Implementacja | Parametr (`.env`) |
 |---|---|---|
-| Filtr | `WHERE metadata @> :filter` (źródła / kategorie, OR w obrębie pola) | – |
-| Wektor | `ORDER BY embedding <=> :q`; przy filtrze `SET LOCAL hnsw.iterative_scan = relaxed_order` | `RETRIEVE_K_VECTOR=30` |
-| Trigramy | `WHERE :q <% content ORDER BY word_similarity(:q, content) DESC` | `RETRIEVE_K_TRIGRAM=30` |
+| Filtr | `metadata->>'source' = ANY(:sources) AND metadata->>'category' = ANY(:categories)` (OR w obrębie pola) | – |
+| Wektor | `ORDER BY embedding <=> :q`, `hnsw.iterative_scan = relaxed_order` + ponowne sortowanie | `RETRIEVE_K_VECTOR=30`, `HNSW_EF_SEARCH=100` |
+| Trigramy | **per słowo** pytania (bez stop-słów): `term <% content`, wynik = `Σ word_similarity × ln(1 + N/df)` | `RETRIEVE_K_TRIGRAM=30`, `TRIGRAM_THRESHOLD=0.5` |
 | Fuzja | RRF: `Σ 1 / (RRF_K + rank)` | `RRF_K=60`, `RERANK_CANDIDATES=20` |
-| Rerank | `CrossEncoder("BAAI/bge-reranker-v2-m3").predict(pairs)` w `run_in_threadpool` | `FINAL_K=5`, `RERANK_MIN_SCORE` |
+| Rerank | `CrossEncoder("BAAI/bge-reranker-v2-m3").predict(pairs)`, wynik po sigmoidzie 0..1 | `FINAL_K=5`, `RERANK_MIN_SCORE` |
 
-Każdy wariant (wektor, trigramy, hybryda, hybryda + rerank) da się wywołać osobno, bo korzysta z niego `rag-eval`.
+Każdy wariant (`vector`, `trigram`, `hybrid`, `rerank`) da się wywołać osobno przez `HybridRetriever.search(mode=...)`, z czego korzysta `rag-eval`. `RagRetriever` opakowuje go jako `BaseRetriever` z LangChain.
+
+**Dlaczego trigramy per słowo:** `word_similarity(całe_pytanie, fragment)` wymaga, żeby prawie całe pytanie wystąpiło w tekście („ile kosztuje bilet” vs „Cena biletu…” = 0.28 przy progu 0.6). Pojedyncze słowa łapią odmianę („bilet” vs „biletu” = 0.83), a waga IDF obniża znaczenie słów częstych w korpusie.
+
+**Wywołania synchroniczne:** retrieval używa `psycopg_pool.ConnectionPool` i synchronicznych funkcji. API (etap 4) wywoła je w puli wątków, bo reranker i tak blokuje CPU/GPU.
 
 ## 8. Graf LangGraph
 
@@ -259,7 +263,10 @@ RETRIEVE_K_TRIGRAM=30
 RRF_K=60
 RERANK_CANDIDATES=20
 FINAL_K=5
-RERANK_MIN_SCORE=0.0
+# RERANK_MIN_SCORE=0.1
+HNSW_EF_SEARCH=100
+TRIGRAM_THRESHOLD=0.5
+RERANK_MAX_LENGTH=512
 SELF_QUERY_ENABLED=true
 ```
 
