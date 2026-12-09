@@ -5,7 +5,7 @@ services:
     ports:
       - "11434:11434"
     volumes:
-      - ollama-data:/root/.ollama
+      - ./data/ollama:/root/.ollama
     environment:
       - OLLAMA_KEEP_ALIVE=24h
     healthcheck:
@@ -15,7 +15,7 @@ services:
       retries: 10
       start_period: 10s
     restart: unless-stopped
-    # Uncomment to use an NVIDIA GPU (requires NVIDIA Container Toolkit / Docker Desktop WSL2 GPU support)
+    # Use an NVIDIA GPU (requires NVIDIA Container Toolkit / Docker Desktop WSL2 GPU support)
     deploy:
       resources:
         reservations:
@@ -24,7 +24,7 @@ services:
               count: all
               capabilities: [gpu]
 
-  # One-shot job: pulls the model into the shared volume, then exits
+  # One-shot job: pulls the model into ./data/ollama, then exits
   ollama-pull:
     image: ollama/ollama:latest
     container_name: ollama-pull
@@ -35,6 +35,3 @@ services:
       - OLLAMA_HOST=http://ollama:11434
     entrypoint: ["ollama", "pull", "qwen2.5:1.5b"]
     restart: "no"
-
-volumes:
-  ollama-data:

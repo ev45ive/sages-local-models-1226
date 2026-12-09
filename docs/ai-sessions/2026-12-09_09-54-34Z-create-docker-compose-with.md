@@ -196,3 +196,87 @@ docker exec -it ollama ollama run qwen2.5:1.5b
 By default it runs on the CPU, which is fine for a 1.5B model. To use an NVIDIA GPU, uncomment the `deploy:` block. On Windows that also needs Docker Desktop with WSL2 GPU support.
 
 The Ollama docs lookup service I normally check config against had used up its monthly quota, so the file is based on the standard `ollama/ollama` image setup.
+
+---
+
+_**User (2026-12-09 09:57:52Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\docker-compose.yml in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+can we map data to local dir instead of volume
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 09:57:57Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Switch to bind mount and ignore data dir
+
+```bash
+cd "c:/Projects/sages-local-models-1226" && python - <<'EOF'
+p='docker-compose.yml'
+s=open(p,encoding='utf-8').read()
+s=s.replace("      - ollama-data:/root/.ollama","      - ./data/ollama:/root/.ollama")
+s=s.replace("\nvolumes:\n  ollama-data:\n","")
+s=s.replace("pulls the model into the shared volume","pulls the model into ./data/ollama")
+open(p,'w',encoding='utf-8').write(s)
+EOF
+printf '.vs\ndata/\n' > .gitignore
+cat docker-compose.yml; docker compose config -q && echo OK
+```
+
+```text
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    # Uncomment to use an NVIDIA GPU (requires NVIDIA Container Toolkit / Docker Desktop WSL2 GPU support)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # One-shot job: pulls the model into ./data/ollama, then exits
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["ollama", "pull", "qwen2.5:1.5b"]
+    restart: "no"
+OK
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 09:58:02Z)**_
+
+Yes. Ollama's data now goes in `./data/ollama` inside the project folder, and the compose file passes `docker compose config`.
+
+- **[docker-compose.yml](docker-compose.yml):** the mount is now `./data/ollama:/root/.ollama`, and I removed the top-level `volumes:` block.
+- **[.gitignore](.gitignore):** I added `data/` so the ~1 GB model doesn't get committed.
+
+Docker creates the folder on the first `docker compose up`. Anything already downloaded into the old `ollama-data` volume isn't copied over, so the model downloads again. Once you don't need the old volume, `docker volume rm sages-local-models-1226_ollama-data` deletes it.
+
+On Windows, a project folder mounted this way is slower to read than a Docker volume, so loading the model may take a bit longer. For a 1.5B model that's minor.
+
+The comment above `deploy:` still says "Uncomment to use an NVIDIA GPU", but you've already turned the GPU on, so you may want to change that line.
