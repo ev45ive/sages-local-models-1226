@@ -1,0 +1,4 @@
+{
+    "specstory.cloudSync.enabled": "always",
+    "specstory.autoSave.enabled": true
+}
