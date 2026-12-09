@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,6 +36,19 @@ class Settings(BaseSettings):
     rerank_device: str = "cpu"
     rerank_max_length: int = Field(512, ge=64)  # tokeny pary (pytanie + fragment)
     rerank_min_score: float | None = None  # wynik po sigmoidzie 0..1; None = bez progu
+
+    # Czat / graf LangGraph (etap 3)
+    # "hybrid" domyślnie: reranker na CPU to ~21 s / pytanie. "rerank" po przeniesieniu na GPU.
+    chat_retrieval_mode: Literal["vector", "trigram", "hybrid", "rerank"] = "hybrid"
+    chat_num_ctx: int = Field(8192, ge=2048)  # domyślny kontekst Ollamy nie zmieści 5 fragmentów + historii
+    chat_temperature: float = Field(0.1, ge=0, le=2)
+    chat_history_messages: int = Field(10, ge=0)  # ile ostatnich wiadomości trafia do condense/generate
+    self_query_enabled: bool = True
+
+    # API (etap 4)
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 @lru_cache
