@@ -11,10 +11,13 @@ dependencies = [
     "psycopg[binary,pool]>=3.2",
     "pydantic-settings>=2.6",
     "pymupdf>=1.25",
+    "sentence-transformers>=3.0",
+    "torch>=2.15.0",
 ]
 
 [project.scripts]
 rag-ingest = "rag.ingest.cli:main"
+rag-eval = "rag.eval.run_eval:main"
 
 [dependency-groups]
 dev = ["ruff>=0.8"]
@@ -29,3 +32,13 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["SIM905"]  # """...""".split() dla list słów jest czytelniejsze
+
+# Torch tylko w wersji CPU (reranker; RERANK_DEVICE=cpu). Bez tego uv pobrałby koła CUDA (kilka GB).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

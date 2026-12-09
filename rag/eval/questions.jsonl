@@ -1,0 +1,31 @@
+{"id": "q01", "type": "semantic", "question": "Dlaczego przy wielu użytkownikach i długich dokumentach w prompcie kończy się pamięć GPU?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [9]}]}
+{"id": "q02", "type": "semantic", "question": "Którego serwera inferencji użyć, gdy model ma obsługiwać wiele osób naraz na serwerze z GPU?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [16]}]}
+{"id": "q03", "type": "semantic", "question": "Ile gigabajtów zajmują wagi modelu 7B w połowicznej precyzji FP16?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [19]}]}
+{"id": "q04", "type": "semantic", "question": "Czy model 32B skwantyzowany do 4 bitów zmieści się w 128 GB pamięci?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [20]}]}
+{"id": "q05", "type": "semantic", "question": "Na czym polega wspólne przetwarzanie wielu zapytań w tych samych iteracjach GPU?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [30]}]}
+{"id": "q06", "type": "semantic", "question": "Ile tokenów na sekundę trzeba wygenerować dla stu pracowników, z których aktywnych jest 30%?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [35]}]}
+{"id": "q07", "type": "semantic", "question": "Czy model sam zapamiętuje wcześniejsze wiadomości z rozmowy?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [46]}]}
+{"id": "q08", "type": "semantic", "question": "W jaki sposób runtime wymusza, żeby odpowiedź była zgodna ze schematem JSON?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [53, 54]}]}
+{"id": "q09", "type": "semantic", "question": "Kto naprawdę uruchamia funkcję, o którą prosi model podczas tool calling?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [58, 61]}]}
+{"id": "q10", "type": "semantic", "question": "Jakie są klasy poufności danych i gdzie wolno przetwarzać dane klientów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [82]}]}
+{"id": "q11", "type": "semantic", "question": "Jakimi metodami wykrywać dane osobowe w tekście?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [85]}]}
+{"id": "q12", "type": "semantic", "question": "Czym różni się pseudonimizacja od maskowania danych?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [90]}]}
+{"id": "q13", "type": "keyword", "question": "Co oznaczają skróty PDP i PEP?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [97]}]}
+{"id": "q14", "type": "semantic", "question": "Czym jest atak, w którym polecenie dla modelu jest ukryte w dokumencie od klienta?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [107]}]}
+{"id": "q15", "type": "keyword", "question": "Lab 39 izolacja sieci", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [121]}]}
+{"id": "q16", "type": "semantic", "question": "Dlaczego uśrednianie średnich z zespołów daje zły wynik na sprawę?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [152]}]}
+{"id": "q17", "type": "semantic", "question": "Jak sprawić, żeby baza sama filtrowała wiersze, nawet gdy zapytanie zapomni o warunku WHERE?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [174, 175, 176]}]}
+{"id": "q18", "type": "semantic", "question": "Jak odejmując dozwolone wyniki można odtworzyć ukrytą wartość jednego zespołu?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [178]}]}
+{"id": "q19", "type": "semantic", "question": "Czym RAG różni się od dotrenowania modelu na własnych danych?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [195]}]}
+{"id": "q20", "type": "semantic", "question": "Czym różni się podobieństwo kosinusowe od iloczynu skalarnego?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [200]}]}
+{"id": "q21", "type": "semantic", "question": "Kiedy przy parsowaniu PDF warto włączyć rozpoznawanie tekstu ze skanu?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [213]}]}
+{"id": "q22", "type": "semantic", "question": "Jaki rozmiar fragmentu i jaki overlap przyjąć na początek przy dzieleniu dokumentów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [215, 216]}]}
+{"id": "q23", "type": "keyword", "question": "HNSW czy IVFFlat?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [224]}]}
+{"id": "q24", "type": "semantic", "question": "Ile miejsca na dysku zajmie pięć milionów wektorów o wymiarze 1024?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [226]}]}
+{"id": "q25", "type": "keyword", "question": "Procedura P-017 i kod błędu E-42", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [227]}]}
+{"id": "q26", "type": "semantic", "question": "Jak połączyć ranking z wyszukiwania wektorowego i pełnotekstowego, skoro mają różne skale?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [229, 230]}]}
+{"id": "q27", "type": "semantic", "question": "Czym różni się cross-encoder od bi-encodera przy ocenie fragmentów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [231, 232]}]}
+{"id": "q28", "type": "semantic", "question": "Jak podzielić okno kontekstu między instrukcje, historię rozmowy i fragmenty dokumentów?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [239]}]}
+{"id": "q29", "type": "semantic", "question": "Jak zmierzyć jakość wyszukiwania na zestawie pytań z oczekiwanymi źródłami?", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [251, 252]}]}
+{"id": "q30", "type": "keyword", "question": "saldo sprawy DEMO-007", "expected": [{"source": "szkolenie/slajdy.pdf", "pages": [171]}]}
+{"id": "q31", "type": "semantic", "question": "Ile kosztuje bilet miesięczny?", "expected": [{"source": "cennik.pdf", "pages": [1]}]}

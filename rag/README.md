@@ -31,3 +31,26 @@ docker exec -it rag-pgvector psql -U rag -d rag \
 ```
 
 Zmiana schematu (`init.sql` działa tylko na pustym wolumenie): `docker compose rm -sf pgvector && docker volume rm sages-local-models-1226_pgvector-data`, potem `docker compose up -d pgvector` i `rag-ingest`.
+
+## Etap 2: retrieval + ewaluacja
+
+```bash
+cd rag/backend
+uv run rag-eval                        # 4 warianty: vector, trigram, hybrid, rerank
+uv run rag-eval --modes vector hybrid  # bez rerankera (szybko)
+uv run rag-eval --misses               # pytania bez trafienia w top-FINAL_K
+```
+
+Pytania: [eval/questions.jsonl](eval/questions.jsonl) (do slajdów z `data/pdfs/szkolenie/slajdy.pdf` i testowego `data/pdfs/cennik.pdf`).
+Wyniki: `eval/results/<data>.json` (poza gitem). Pierwsze użycie rerankera pobiera model z Hugging Face (~2,3 GB).
+
+Użycie w kodzie:
+
+```python
+from rag.retrieval.retriever import HybridRetriever, RagRetriever
+from rag.retrieval.types import Filters
+
+r = HybridRetriever()
+r.search("Ile kosztuje bilet?", Filters(categories=("szkolenie",)), mode="hybrid").candidates
+RagRetriever(hybrid=r, mode="hybrid").invoke("Ile kosztuje bilet?")   # list[Document]
+```

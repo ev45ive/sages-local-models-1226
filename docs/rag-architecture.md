@@ -289,7 +289,7 @@ SELF_QUERY_ENABLED=true
 |---|---|---|
 | `qwen2.5:1.5b` słabo przepisuje pytania, filtruje i cytuje | niższa trafność, brak `[n]` | walidacja filtrów, fallback, flaga self-query, model w `.env` |
 | Trigramy słabe dla długich pytań | gałąź leksykalna tylko dodaje szum | pomiar w `rag-eval`, możliwość wyłączenia |
-| Reranker na CPU: ~1–3 s / 20 par | wolniejszy pierwszy token | mniej kandydatów, `RERANK_DEVICE=cuda` |
+| Reranker na CPU: **zmierzone ~21 s / 20 par** (i9-12900HK, p95 26 s) | nieakceptowalny czas odpowiedzi | GPU (`RERANK_DEVICE=cuda`, torch z CUDA), mniej kandydatów albo reranker wyłączony |
 | HNSW + filtr zwraca za mało wyników | puste odpowiedzi przy filtrach | `hnsw.iterative_scan` (pgvector ≥ 0.8) |
 | `init.sql` działa tylko na pustym wolumenie | zmiana schematu nie wchodzi | udokumentowane, docelowo Alembic |
 | Zmiana modelu embeddingów | niespójne wektory | `EMBED_DIM` + pełny re-ingest |
