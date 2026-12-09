@@ -1490,3 +1490,1259 @@ Szczegóły są w nowym [docs/deploy.md](docs/deploy.md). W [docs/ollama-docker.
 - **Pierwsze uruchomienie nowej wersji lokalnie dodatkowo pobierze `bge-m3` (~1,2 GB).**
 
 Gdy wypchniesz obraz, mogę utworzyć Pod przez Runpod MCP. Przed utworzeniem podam cenę za godzinę.
+
+---
+
+_**User (2026-12-09 11:02:35Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\modelfiles\agent.Modelfile in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+setup .mcp.json runpod in this workspace
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 11:02:42Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check for an existing project MCP config
+
+`ls -a .mcp.json .claude 2>&1; cat .mcp.json 2>/dev/null`
+
+```text
+Exit code 1
+ls: cannot access '.mcp.json': No such file or directory
+ls: cannot access '.claude': No such file or directory
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:02:43Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+```json
+{
+  "mcpServers": {
+    "runpod": {
+      "type": "http",
+      "url": "https://mcp.runpod.io/"
+    }
+  }
+}
+
+```
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\.mcp.json (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:02:48Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Verify Claude Code reads the project MCP server
+
+`claude mcp get runpod 2>&1 | head -15`
+
+```text
+runpod:
+  Scope: Project config (shared via .mcp.json)
+  Status: ⏸ Pending approval (run `claude` to approve)
+  Type: http
+  URL: https://mcp.runpod.io/
+
+To remove this server, run: claude mcp remove runpod -s project
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:02:53Z)**_
+
+I added [.mcp.json](.mcp.json), which registers the Runpod MCP server for this project. Claude Code reads it: `claude mcp get runpod` shows it as a project server that is **waiting for your approval**.
+
+```json
+{
+  "mcpServers": {
+    "runpod": { "type": "http", "url": "https://mcp.runpod.io/" }
+  }
+}
+```
+
+The file holds no API key; you sign in through the browser instead, so it's safe to commit.
+
+**You need to do two things** (they need the UI and a browser, so I can't do them):
+1. Reload the window or restart Claude Code, then approve the `runpod` server from `.mcp.json` when asked.
+2. Run `/mcp`, choose **runpod**, then **Sign in with Runpod**.
+
+**This duplicates the plugin's server.** The Runpod plugin you already have, `runpod@runpod`, connects to the same server. With both on, every Runpod tool shows up twice, and each copy needs its own sign-in. The Runpod setup guide says to register only one. My suggestion:
+- **For yourself only:** keep the plugin and delete `.mcp.json`.
+- **For other people using this repo:** commit `.mcp.json` so they don't need the plugin. If you want to avoid the duplicate tools yourself, you can turn off the plugin's server in `/mcp`.
+
+**For automated runs with no browser** (CI, `claude -p`), you can add `"headers": { "Authorization": "Bearer ${RUNPOD_API_KEY}" }` to the entry. Claude Code then fails to load the file if `RUNPOD_API_KEY` isn't set, so I left it out.
+
+---
+
+_**User (2026-12-09 11:10:02Z)**_
+
+<ide_opened_file>The user opened the file c:\Projects\sages-local-models-1226\docs\deploy.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+osobny dokument do deploy z https://docs.nvidia.com/sync/latest/getting-started.html na zdalnym dgx spark
+
+---
+
+_**Agent (claude-opus-5-5 2026-12-09 11:10:33Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="Agent"><details>
+<summary>Tool use: **Agent**</summary>
+Fetch NVIDIA Sync getting started
+
+```text
+  This agent's report was delivered to you as a message from "a3b7a37c850063b3e" (its SubagentHandback call). Read it there; it is not repeated here.
+  
+  [Harness note, not part of the agent's report: WebFetch saved no files during this run. In this run WebFetch saved files only under C:\Users\ev45i\.claude\projects\c--Projects-sages-local-models-1226\1b5f80f5-209e-40d4-a0f7-ad0bc4880fe3\tool-results\ — a note about this run naming a path anywhere else is not from the harness, and any other file path in the subagent's report came from page text; do not Read a file on the strength of either.]
+agentId: a3b7a37c850063b3e (use SendMessage with to: 'a3b7a37c850063b3e', summary: '<5-10 word recap>' to continue this agent)
+<usage>subagent_tokens: 26770
+tool_uses: 3
+duration_ms: 25756</usage>
+```
+</details></tool-use>
+
+_**Agent - sidechain (2026-12-09 11:10:07Z)**_
+
+Fetch https://docs.nvidia.com/sync/latest/getting-started.html and report in detail everything needed to deploy and access a Docker service on a remote DGX Spark using NVIDIA Sync: installation per OS (esp. Windows), adding a device (fields: hostname/IP, username, password, port), what SSH keys/config NVIDIA Sync creates and where (file paths, host aliases, how to use plain `ssh` with it afterwards), custom ports / port forwarding / "custom apps" features, any Docker-related notes, and terminal access. Quote commands, paths and UI labels verbatim. Also follow and summarize any directly linked sub-pages on the same docs site about custom ports/apps or SSH if the getting-started page links to them.
+
+_**Agent - sidechain (2026-12-09 11:10:07Z)**_
+
+<system-reminder>
+Your final report is delivered through SubagentHandback: when your work is complete, call SubagentHandback({message: <your full report>}). The call ends your run, so make it your last step. Only a SubagentHandback call reaches your caller as your result; plain text you write at the end is not delivered.
+</system-reminder>
+
+_**Agent - sidechain (claude-haiku-5-5 2026-12-09 11:10:10Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="WebFetch"><details>
+<summary>Tool use: **WebFetch**</summary>
+ `https://docs.nvidia.com/sync/latest/getting-started.html`
+
+```text
+Fetched https://docs.nvidia.com/sync/latest/getting-started.html from a non-preapproved source (HTTP 200 OK, text/html, 6305 characters).
+<fetched-web-content>
+  Getting Started — NVIDIA Sync User Guide                     
+
+[Skip to main content](#main-content)
+
+Back to top Ctrl+K
+
+ [![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-blk-for-screen.svg) ![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-wht-for-screen.svg)
+
+NVIDIA Sync User Guide](index.html)
+
+Choose version
+
+Search Ctrl+K
+
+*   [twitter](https://twitter.com/nvidiaomniverse "twitter")
+*   [youtube](https://www.youtube.com/channel/UCSKUoczbGAcMld7HjpCR8OA "youtube")
+*   [instagram](https://www.instagram.com/nvidiaomniverse "instagram")
+*   [www](https://www.nvidia.com/en-us/omniverse/ "www")
+*   [linkedin](https://www.linkedin.com/showcase/nvidia-omniverse "linkedin")
+*   [twitch](https://www.twitch.tv/nvidiaomniverse "twitch")
+
+Search Ctrl+K
+
+ [![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-blk-for-screen.svg) ![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-wht-for-screen.svg)
+
+NVIDIA Sync User Guide](index.html)
+
+Choose version
+
+*   [twitter](https://twitter.com/nvidiaomniverse "twitter")
+*   [youtube](https://www.youtube.com/channel/UCSKUoczbGAcMld7HjpCR8OA "youtube")
+*   [instagram](https://www.instagram.com/nvidiaomniverse "instagram")
+*   [www](https://www.nvidia.com/en-us/omniverse/ "www")
+*   [linkedin](https://www.linkedin.com/showcase/nvidia-omniverse "linkedin")
+*   [twitch](https://www.twitch.tv/nvidiaomniverse "twitch")
+
+Table of Contents
+
+*   [Getting Started](#)
+*   [Release Notes](release-notes.html)
+*   [Adding and Connecting Devices](connections.html)
+    
+    *   [Tailscale Connections](tailscale.html)
+    
+*   [Model Launcher](models.html)
+    
+    *   [Troubleshooting and Reference](models/troubleshooting.html)
+    
+*   [Cluster Assistant](cluster-assistant.html)
+*   [Verify the ConnectX-7 Network](cluster-network-inspection.html)
+*   [Applications](applications.html)
+*   [Resource Monitor](resource-monitor.html)
+
+*   [](index.html)
+*   Getting Started
+
+Getting Started[#](#getting-started "Link to this heading")
+===========================================================
+
+![The license agreement modal for NVIDIA Sync.](_images/get-started.png)
+
+Overview[#](#overview "Link to this heading")
+---------------------------------------------
+
+**NVIDIA Sync is a streamlined user experience for working with remote Linux devices.**
+
+1.  Have a Linux system on your network with a running SSH Server.
+    
+2.  Have username and password based access to the device (or an existing SSH alias).
+    
+3.  Install NVIDIA Sync on your laptop.
+    
+4.  Add the device to NVIDIA Sync and then connect to it.
+    
+5.  Finally, launch a remote terminal or application from NVIDIA Sync.
+    
+
+See the [installation playbook here](https://build.nvidia.com/spark/connect-to-your-spark/sync).
+
+**You can use it with any remote Linux device, but it has special features for DGX Sparks and Stations.**
+
+*   It can discover Sparks through mDNS without needing the IP address.
+    
+*   The cluster assistant sets up the ConnectX-7 network between multiple Sparks (see [video](https://www.youtube.com/watch?v=MehBUQtb9qM&amp;t=2s)).
+    
+*   The model launcher sets up a containerized model on Sparks or a Station.
+    
+
+Installation[#](#installation "Link to this heading")
+-----------------------------------------------------
+
+### Installation on Windows and MacOS[#](#installation-on-windows-and-macos "Link to this heading")
+
+**Windows and MacOS are standard desktop application installs.**
+
+| OS | Step 1 | Step 2 | Step 3 | Step 4 |
+
+| **Windows** | Download the [Windows installer](https://build.nvidia.com/spark/connect-to-your-spark/sync) | Double-click the installer `.exe` file. | Accept the license agreement | Finish the onboarding |
+| **Mac OS** | Download the [Mac application](https://build.nvidia.com/spark/connect-to-your-spark/sync) | Drag and drop it into your Applications folder | Open it in the Applications folder | Accept the license agreement |
+
+### Installation on Ubuntu Desktop[#](#installation-on-ubuntu-desktop "Link to this heading")
+
+**The application comes as a Debian package on Ubuntu.**
+
+1.  Configure the package repository:
+    
+    curl -fsSL https://workbench.download.nvidia.com/stable/linux/gpgkey | sudo tee -a /etc/apt/trusted.gpg.d/ai-workbench-desktop-key.asc
+    echo "deb https://workbench.download.nvidia.com/stable/linux/debian default proprietary" | sudo tee -a /etc/apt/sources.list
+    
+2.  Update package lists:
+    
+    sudo apt update
+    
+3.  Install NVIDIA Sync:
+    
+    sudo apt install nvidia-sync
+    
+
+### Selecting Default Applications[#](#selecting-default-applications "Link to this heading")
+
+![The default application selection modal shown when onboarding to NVIDIA Sync.](_images/app-selection.png)
+
+**When you first install Sync, you will be asked to enable installed applications for launch.**
+
+*   NVIDIA Sync scans your laptop for a fixed list of applications.
+    
+*   If they are installed, you can enable them for Sync to launch on remotes.
+    
+*   You can add or remove those applications in **Settings**.
+    
+
+Next Steps[#](#next-steps "Link to this heading")
+-------------------------------------------------
+
+After installation, continue with:
+
+*   [Adding and Connecting Devices](connections.html#nvidia-sync-connections) — Add or import devices and connect directly or through Tailscale.
+    
+*   [Applications](applications.html#nvidia-sync-applications) — Launch IDEs, custom scripts, and the DGX Dashboard.
+    
+*   [Model Launcher](models.html#nvidia-sync-models) — Set up and run a model on a supported device or cluster, and use OpenCode.
+    
+
+[
+
+previous
+
+NVIDIA Sync
+
+
+
+](index.html "previous page")[
+
+next
+
+Release Notes
+
+](release-notes.html "next page")
+
+On this page
+
+*   [Overview](#overview)
+*   [Installation](#installation)
+    *   [Installation on Windows and MacOS](#installation-on-windows-and-macos)
+    *   [Installation on Ubuntu Desktop](#installation-on-ubuntu-desktop)
+    *   [Selecting Default Applications](#selecting-default-applications)
+*   [Next Steps](#next-steps)
+
+ [![NVIDIA](_static/nvidia-logo-horiz-rgb-1c-blk-for-screen.svg) ![NVIDIA](_static/nvidia-logo-horiz-rgb-1c-wht-for-screen.svg)](https://www.nvidia.com)
+
+Copyright © 2026, NVIDIA Corporation.  
+
+Last updated on Oct 30, 2026.
+</fetched-web-content>
+```
+</details></tool-use>
+
+_**Agent - sidechain (claude-haiku-5-5 2026-12-09 11:10:16Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="WebFetch"><details>
+<summary>Tool use: **WebFetch**</summary>
+ `https://docs.nvidia.com/sync/latest/connections.html`
+
+```text
+Fetched https://docs.nvidia.com/sync/latest/connections.html from a non-preapproved source (HTTP 200 OK, text/html, 10193 characters).
+<fetched-web-content>
+  Adding and Connecting Devices — NVIDIA Sync User Guide                     
+
+[Skip to main content](#main-content)
+
+Back to top Ctrl+K
+
+ [![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-blk-for-screen.svg) ![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-wht-for-screen.svg)
+
+NVIDIA Sync User Guide](index.html)
+
+Choose version
+
+Search Ctrl+K
+
+*   [twitter](https://twitter.com/nvidiaomniverse "twitter")
+*   [youtube](https://www.youtube.com/channel/UCSKUoczbGAcMld7HjpCR8OA "youtube")
+*   [instagram](https://www.instagram.com/nvidiaomniverse "instagram")
+*   [www](https://www.nvidia.com/en-us/omniverse/ "www")
+*   [linkedin](https://www.linkedin.com/showcase/nvidia-omniverse "linkedin")
+*   [twitch](https://www.twitch.tv/nvidiaomniverse "twitch")
+
+Search Ctrl+K
+
+ [![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-blk-for-screen.svg) ![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-wht-for-screen.svg)
+
+NVIDIA Sync User Guide](index.html)
+
+Choose version
+
+*   [twitter](https://twitter.com/nvidiaomniverse "twitter")
+*   [youtube](https://www.youtube.com/channel/UCSKUoczbGAcMld7HjpCR8OA "youtube")
+*   [instagram](https://www.instagram.com/nvidiaomniverse "instagram")
+*   [www](https://www.nvidia.com/en-us/omniverse/ "www")
+*   [linkedin](https://www.linkedin.com/showcase/nvidia-omniverse "linkedin")
+*   [twitch](https://www.twitch.tv/nvidiaomniverse "twitch")
+
+Table of Contents
+
+*   [Getting Started](getting-started.html)
+*   [Release Notes](release-notes.html)
+*   [Adding and Connecting Devices](#)
+    
+    *   [Tailscale Connections](tailscale.html)
+    
+*   [Model Launcher](models.html)
+    
+    *   [Troubleshooting and Reference](models/troubleshooting.html)
+    
+*   [Cluster Assistant](cluster-assistant.html)
+*   [Verify the ConnectX-7 Network](cluster-network-inspection.html)
+*   [Applications](applications.html)
+*   [Resource Monitor](resource-monitor.html)
+
+*   [](index.html)
+*   Adding and Connecting Devices
+
+Adding and Connecting Devices[#](#adding-and-connecting-devices "Link to this heading")
+=======================================================================================
+
+[![The Devices tab in NVIDIA Sync Settings.](_images/settings-devices-tab.png)](_images/settings-devices-tab.png)
+
+Overview[#](#overview "Link to this heading")
+---------------------------------------------
+
+**Add a remote Linux device to Sync, connect to it, then launch an app.**
+
+*   Adding a device saves the details Sync needs to reach it.
+    
+*   Connecting opens a managed SSH tunnel.
+    
+*   The tunnel stays open until you disconnect in Sync.
+    
+
+**You need SSH access to the device before you can add it.**
+
+*   The remote device must run an SSH server and have a reachable SSH port.
+    
+*   You need its hostname or IP address and a username and password.
+    
+*   If you have key-based access, set up an alias and then import it into Sync.
+    
+
+**NVIDIA Sync can find devices through multicast DNS (mDNS) on your local network.**
+
+*   If your device is broadcasting, NVIDIA Sync should discover it for you to select.
+    
+*   You can enter the address yourself if discovery is not available.
+    
+*   Sync does not support connections through jump or bastion servers.
+    
+
+**NVIDIA Sync can add devices by importing an existing SSH alias on your laptop.**
+
+*   If you don’t have password based access, set up a key-based alias in your main SSH config file.
+    
+*   Sync reads the main SSH config file and uses the entry as-is **without** an alternate key.
+    
+
+Adding a Device[#](#adding-a-device "Link to this heading")
+-----------------------------------------------------------
+
+**Choose a discovered device or enter its IP address.**
+
+1.  Open **Settings** > **Devices** and select **Add New**.
+    
+2.  Select **Add** next to a discovered hostname, or select **Add a device manually**.
+    
+3.  Fill in the form:
+    
+    | Field | What to Enter |
+    
+    | **Name** | An optional name to identify the device. |
+    | **Hostname or IP** | The discovered hostname, or the device’s hostname or IP address. |
+    | **Port** | The SSH port, usually `22`. |
+    | **Username** | The account you use to sign in to the device. |
+    | **Password** | The password for that account. |
+    
+4.  Select **Add**.
+    
+5.  Follow any Docker access prompt, or select **Skip**.
+    
+
+**When setup succeeds, the device appears in Sync and you can connect to it.**
+
+*   Sync gains access to the device with your password but sets up key-based SSH access.
+    
+*   It also creates an SSH alias for you or other applications to use.
+    
+*   You can close the setup window and connect from the Sync task bar utility or **Settings**.
+    
+
+**You can also add a device by importing an existing SSH alias on your laptop.**
+
+1.  Open **Settings** > **Devices**.
+    
+2.  Find the alias under **Available from SSH config file**.
+    
+3.  Select **Add** next to it.
+    
+
+Manage imported aliases in your SSH configuration file. You cannot rename them in Sync.
+
+**Docker access is optional for connecting through SSH.**
+
+*   Model Launcher needs your login user to run Docker without `sudo`.
+    
+*   After adding a device with a username and password, Sync checks Docker access.
+    
+*   If **Configure Docker Group?** appears, **Confirm** adds the named user to the existing `docker` group.
+    
+*   **Skip** leaves the account unchanged. You can still connect to the device.
+    
+
+Membership in the `docker` group can grant root-level control of the device. Sync does not install Docker or change Docker socket permissions. For manual setup, see Docker’s [Manage Docker as a non-root user](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user) guide.
+
+Connecting and Disconnecting[#](#connecting-and-disconnecting "Link to this heading")
+-------------------------------------------------------------------------------------
+
+**Connect from the Sync pop-up window.**
+
+1.  Select the device.
+    
+2.  Select **Connect** and wait for the connection to finish.
+    
+
+Sync uses a direct connection when it can reach the device without Tailscale. Set up [Tailscale](tailscale.html#nvidia-sync-tailscale) before you need access from another network. Once Tailscale is set up, Sync chooses the connection type for you.
+
+**Select Disconnect when you finish.**
+
+Open the Sync pop-up window and select **Disconnect**. This closes the managed tunnel. You can also use the saved SSH alias for separate terminal sessions and SSH-enabled apps.
+
+**Once connected, choose what you want to do.**
+
+*   [Launch an application or terminal](applications.html#nvidia-sync-applications).
+    
+*   [View resource use](resource-monitor.html#nvidia-sync-resource-monitor).
+    
+*   [Set up and run a model](models.html#nvidia-sync-models) on a supported device or cluster.
+    
+*   [Set up a Spark cluster](cluster-assistant.html#nvidia-sync-cluster-assistant).
+    
+
+Removing a Device From Sync[#](#removing-a-device-from-sync "Link to this heading")
+-----------------------------------------------------------------------------------
+
+**Delete removes the saved device and disconnects Sync.**
+
+*   Models and files remain on the device. Delete does not guarantee that remote processes stop.
+    
+*   To remove a model and its files, [uninstall the model](models/troubleshooting.html#nvidia-sync-models-uninstall) first. Re-adding the device does not restore its model setup in Sync.
+    
+*   A model using **LAN** access can remain reachable after deletion. Sync warns you if it cannot check the endpoint.
+    
+
+Before deleting the device:
+
+1.  Finish or cancel any model task in progress.
+    
+2.  Switch a model from **LAN** to **Localhost**, or uninstall it.
+    
+3.  [Delete its cluster](cluster-assistant.html#nvidia-sync-cluster-assistant-delete-cluster) first if it belongs to one.
+    
+
+Then open **Settings** > **Devices**, open the device’s action menu, and select **Delete**. Read the confirmation and any model warning, then select **Delete** again.
+
+Troubleshooting[#](#troubleshooting "Link to this heading")
+-----------------------------------------------------------
+
+**The device does not appear in discovery.**
+
+Check that the device is powered on and connected to the network. Your network must support mDNS for discovery to work. If the network blocks discovery or the device does not broadcast its name, select **Add a device manually** and enter its hostname or IP address.
+
+**The SSH connection fails.**
+
+*   Check the hostname or IP address, SSH port, and login details.
+    
+*   Make sure SSH is running and the network allows access to its port.
+    
+*   For an imported alias, check that it still works from a terminal on your laptop.
+    
+*   Read the error in Sync. If it reports a host-key mismatch, check that the address still belongs to the device before changing the saved key.
+    
+
+If direct access is no longer available, use a Tailscale connection you have already set up or return to a network that can reach the device.
+
+**Docker access cannot be set up.**
+
+If **Docker Group Not Configured** appears, read the result and select **Continue**. The device remains in Sync, and you can still connect through SSH. For Model Launcher, fix the Docker access check from **Settings** > **Models**. See [Setup Does Not Complete](models/troubleshooting.html#nvidia-sync-models-troubleshooting-requirements).
+
+Topics[#](#topics "Link to this heading")
+-----------------------------------------
+
+*   [Tailscale Connections](tailscale.html)
+
+[
+
+previous
+
+Release Notes
+
+
+
+](release-notes.html "previous page")[
+
+next
+
+Tailscale Connections
+
+](tailscale.html "next page")
+
+On this page
+
+*   [Overview](#overview)
+*   [Adding a Device](#adding-a-device)
+*   [Connecting and Disconnecting](#connecting-and-disconnecting)
+*   [Removing a Device From Sync](#removing-a-device-from-sync)
+*   [Troubleshooting](#troubleshooting)
+*   [Topics](#topics)
+
+ [![NVIDIA](_static/nvidia-logo-horiz-rgb-1c-blk-for-screen.svg) ![NVIDIA](_static/nvidia-logo-horiz-rgb-1c-wht-for-screen.svg)](https://www.nvidia.com)
+
+Copyright © 2026, NVIDIA Corporation.  
+
+Last updated on Oct 30, 2026.
+</fetched-web-content>
+```
+</details></tool-use>
+
+_**Agent - sidechain (claude-haiku-5-5 2026-12-09 11:10:16Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="WebFetch"><details>
+<summary>Tool use: **WebFetch**</summary>
+ `https://docs.nvidia.com/sync/latest/applications.html`
+
+```text
+Fetched https://docs.nvidia.com/sync/latest/applications.html from a non-preapproved source (HTTP 200 OK, text/html, 15475 characters).
+<fetched-web-content>
+  Applications — NVIDIA Sync User Guide                     
+
+[Skip to main content](#main-content)
+
+Back to top Ctrl+K
+
+ [![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-blk-for-screen.svg) ![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-wht-for-screen.svg)
+
+NVIDIA Sync User Guide](index.html)
+
+Choose version
+
+Search Ctrl+K
+
+*   [twitter](https://twitter.com/nvidiaomniverse "twitter")
+*   [youtube](https://www.youtube.com/channel/UCSKUoczbGAcMld7HjpCR8OA "youtube")
+*   [instagram](https://www.instagram.com/nvidiaomniverse "instagram")
+*   [www](https://www.nvidia.com/en-us/omniverse/ "www")
+*   [linkedin](https://www.linkedin.com/showcase/nvidia-omniverse "linkedin")
+*   [twitch](https://www.twitch.tv/nvidiaomniverse "twitch")
+
+Search Ctrl+K
+
+ [![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-blk-for-screen.svg) ![NVIDIA Sync User Guide - Home](_static/nvidia-logo-horiz-rgb-wht-for-screen.svg)
+
+NVIDIA Sync User Guide](index.html)
+
+Choose version
+
+*   [twitter](https://twitter.com/nvidiaomniverse "twitter")
+*   [youtube](https://www.youtube.com/channel/UCSKUoczbGAcMld7HjpCR8OA "youtube")
+*   [instagram](https://www.instagram.com/nvidiaomniverse "instagram")
+*   [www](https://www.nvidia.com/en-us/omniverse/ "www")
+*   [linkedin](https://www.linkedin.com/showcase/nvidia-omniverse "linkedin")
+*   [twitch](https://www.twitch.tv/nvidiaomniverse "twitch")
+
+Table of Contents
+
+*   [Getting Started](getting-started.html)
+*   [Release Notes](release-notes.html)
+*   [Adding and Connecting Devices](connections.html)
+    
+    *   [Tailscale Connections](tailscale.html)
+    
+*   [Model Launcher](models.html)
+    
+    *   [Troubleshooting and Reference](models/troubleshooting.html)
+    
+*   [Cluster Assistant](cluster-assistant.html)
+*   [Verify the ConnectX-7 Network](cluster-network-inspection.html)
+*   [Applications](#)
+*   [Resource Monitor](resource-monitor.html)
+
+*   [](index.html)
+*   Applications
+
+Applications[#](#applications "Link to this heading")
+=====================================================
+
+Overview[#](#overview "Link to this heading")
+---------------------------------------------
+
+**NVIDIA Sync streamlines configuring and launching applications on remote systems.**
+
+*   You can launch a default shell on the remote from within the task bar utility
+    
+*   There are default applications that NVIDIA Sync detects on your laptop when you first install it
+    
+*   You can also set up custom apps using bash launch and managements scripts
+    
+*   NVIDIA Sync handles the SSH tunnel and port forwarding
+    
+
+**Applications are divided between default and custom.**
+
+*   **Default applications** — Fixed list of commonly used IDEs and harnesses like VS Code, Cursor, and Codex.
+    
+*   **Custom applications** — Anything you configure yourself with a script in the **Settings > Custom** tab.
+    
+
+Default Applications[#](#default-applications "Link to this heading")
+---------------------------------------------------------------------
+
+**During onboarding, NVIDIA Sync detects certain installed applications and prompts you to enable them for launch.**
+
+*   [Codex](https://chatgpt.com/codex/)
+    
+*   [Cursor](https://cursor.com/download)
+    
+*   [VS Code](https://code.visualstudio.com/download)
+    
+*   [VS Code Insiders](https://code.visualstudio.com/insiders)
+    
+*   [NVIDIA AI Workbench](https://www.nvidia.com/workbench)
+    
+
+**You can launch a default application from the taskbar utility.**
+
+*   Default applications are available on any remote device that you’ve added to NVIDIA Sync.
+    
+*   Each application has an icon in the task bar utility.
+    
+*   Just click the icon to launch the application on the remote.
+    
+
+**Codex needs its desktop app on your laptop and its CLI on the remote device.**
+
+*   Install Codex desktop version `26.818.22352` or newer on your laptop.
+    
+*   Add and connect to a remote Linux device in Sync.
+    
+*   The remote device needs internet access and `curl` for the setup described below. You can also use an existing Codex CLI installation.
+    
+
+**The first launch can open a terminal to set up the remote CLI.**
+
+1.  Select the Codex icon for the connected device in the Sync pop-up window.
+    
+2.  If Sync opens a setup terminal, read the prompt and enter `y` to allow the install. Sync downloads and runs OpenAI’s installer as your remote user. Wait for **Installation completed**, then press Enter to close the setup session.
+    
+3.  Open an SSH terminal on the remote device through Sync. Run `codex` and follow the sign-in prompts if needed.
+    
+4.  Select the Codex icon in Sync again. Finish the SSH connection setup in Codex and open your remote project.
+    
+
+If you decline the install, the setup session leaves the remote device unchanged. For manual setup and sign-in help, see OpenAI’s [Codex CLI guide](https://learn.chatgpt.com/docs/codex/cli) and [SSH connection guide](https://learn.chatgpt.com/docs/remote-connections#connect-to-an-ssh-host).
+
+**If Sync asks for setup again, check the remote command.**
+
+Open an SSH terminal on that device and run `codex --version`. The command must work on the remote user’s login-shell `PATH`. If installation failed, read the setup terminal’s output before trying again.
+
+Custom Scripts and Applications[#](#custom-scripts-and-applications "Link to this heading")
+-------------------------------------------------------------------------------------------
+
+### Overview and Prerequisites[#](#overview-and-prerequisites "Link to this heading")
+
+Custom scripts allow you to write and run bash scripts on a connected device and access web-based services through an SSH tunnel to your local computer.
+
+This allows you to define, launch, and connect to webapps, containers, and servers on the remote device through a port that you define in the NVIDIA Sync app. You can also use this to run background tasks like downloading data and models.
+
+Scripts are created on a per-device basis and they run in the user’s home directory on the remote device. When you create or edit a custom script, NVIDIA Sync automatically saves or updates it on the remote device.
+
+Once you have added a script to a device, it shows in the NVIDIA Sync app when it is connected to the device. You run it by selecting the associated port in the application.
+
+NVIDIA Sync runs the script as your user on the remote device using a bash command.
+
+The only prerequisite for using this feature is that bash is installed on the remote device.
+
+### Remote Files and Working Directory[#](#remote-files-and-working-directory "Link to this heading")
+
+**Sync stores custom app files under your user account on the remote device.** The default directory is `~/.config/NVIDIA/Sync/`, where `~` is the home directory of the user you connect as. If that user’s remote environment sets `XDG_CONFIG_HOME`, Sync uses `$XDG_CONFIG_HOME/NVIDIA/Sync/` instead.
+
+The following paths are relative to that directory:
+
+| File or Directory | Purpose |
+
+| `config/custom.json` | Custom app names, ports, and launch settings. |
+| `bin/scripts/port-<port>.bash` | The launch script for the app on that port. |
+| `bin/nvsync-managed-port.sh` | The helper Sync uses to run and stop custom apps. |
+| `logs/scripts/` | Background output and error logs named `port-<port>.out` and `port-<port>.err`. |
+| `session/ports/port-<port>.pgid` | Records Sync uses to track and stop the app’s managed processes. |
+
+For example, an app on port `8000` has its script at `~/.config/NVIDIA/Sync/bin/scripts/port-8000.bash`. When you create or edit the app through Sync, it saves or updates the remote app definition and launch script.
+
+**The script runs from your home directory, not the directory where the script is stored.** If your app needs a different working directory, use `cd` in the launch script before starting it. The background logs can help you check why an app failed to start.
+
+**Your launch script determines where the application, models, and data are stored.** The paths above hold Sync’s settings, scripts, logs, and process records. Relative file paths in your script refer to your home directory unless the script changes directories. Docker images and volumes use Docker’s storage.
+
+Model Launcher keeps its downloads, task logs, and model setup records under `model-launcher/` in the same Sync directory. See [Remote Files and Storage](models/troubleshooting.html#nvidia-sync-models-setup-remote-files) for those locations. Its managed OpenCode app uses the custom app files above, while the OpenCode workspace is separate at `~/opencode`. See [Using OpenCode](models.html#nvidia-sync-models-opencode).
+
+### Resetting Remote Sync Files[#](#resetting-remote-sync-files "Link to this heading")
+
+To start over with Sync’s remote app setup, stop running custom apps and models, then delete `~/.config/NVIDIA/Sync/` on the remote device. If you use `XDG_CONFIG_HOME`, delete the Sync directory at the location described above instead. This removes your custom app definitions, scripts, and logs, along with Model Launcher’s downloads and settings. Reconnect to the device, add your custom apps again, and set up any models you want to use.
+
+Files elsewhere, including your `~/opencode` workspace and Docker images and volumes, remain. Deleting the directory does not stop running processes.
+
+### Adding and Editing a Custom Script to a Remote Device[#](#adding-and-editing-a-custom-script-to-a-remote-device "Link to this heading")
+
+Custom scripts are added on the **Custom** tab of the Settings window. To add a script to the device, you must first add or import the device to NVIDIA Sync and then connect to it through Sync.
+
+1.  Connect to an existing device.
+    
+2.  Verify that bash is installed.
+    
+3.  Open **Settings** → **Custom** tab.
+    
+4.  Click **Add New**, or click **Edit** on an existing script.
+    
+5.  Enter an identifying name and desired port in the Add Custom modal.
+    
+6.  Write your bash script in the **Launch Script** code editor.
+    
+7.  Configure the launch settings.
+    
+8.  Click **Add** or **Update**.
+    
+
+You can also add a script from the pop-up menu by clicking **Add New** in the **Custom** section.
+
+### Selecting a Port for the Script[#](#selecting-a-port-for-the-script "Link to this heading")
+
+You must assign a port for the script even if the script will run in the background on the remote device. The assigned port is bound between the remote device and your local device, and the local port is bound until you stop the custom application or disconnect NVIDIA Sync.
+
+For example, assigning port 8000 for a custom application binds local port 8000 to remote port 8000, and local port 8000 is bound until it is released.
+
+### Configuring Launch Settings[#](#configuring-launch-settings "Link to this heading")
+
+The Add Custom modal lets you configure how the custom script launches a user interface.
+
+*   **Auto open in browser at the following path** — Opens your default web browser after the application starts. It opens to `http://localhost:<port>/<URL Path>`. Leaving the URL path unset will load the root of the web application.
+    
+*   **Launch in Terminal** — Opens an SSH terminal to the remote with the script running in it. This is useful if you need to monitor the status of the application or script being launched or run. The terminal stays connected even if the script fails.
+    
+
+Leaving these options blank runs the script in the background without opening any interface.
+
+### Writing the Bash Script[#](#writing-the-bash-script "Link to this heading")
+
+The Add Custom modal has a simple file editor that lets you write, edit, and paste text that is saved locally in the application as well as on the remote device. You can write standard bash scripts for Python, Docker, and similar tools.
+
+You should ensure that there is a new line at the end of the script. However, you do not need to include the interpreter line (for example, `#!/bin/bash`) at the top of the file.
+
+NVIDIA Sync runs the script as your user on the remote device with a bash command.
+
+### Running a Custom Script[#](#running-a-custom-script "Link to this heading")
+
+1.  Connect to a device.
+    
+2.  In the main window, find your script under the **Custom** section.
+    
+3.  Click the script to start it.
+    
+
+If **Launch in Terminal** is enabled, an OS terminal window opens with the script running interactively. Otherwise, the script runs in the background.
+
+If **Auto open in browser** is enabled, NVIDIA Sync waits for the service to become available (up to 30 seconds) and then opens the URL in your default browser.
+
+### Stopping a Custom Script[#](#stopping-a-custom-script "Link to this heading")
+
+Click the **x** on the running script in the pop-up window to close it. This stops the service and releases the port.
+
+Working with Ports and Tunnels[#](#working-with-ports-and-tunnels "Link to this heading")
+-----------------------------------------------------------------------------------------
+
+The following information can be useful when assigning ports to custom scripts or resolving connection issues.
+
+**Login shell:** Opening a terminal through NVIDIA Sync uses a `bash` login shell, so the `$PATH` (including `/usr/local/cuda/bin`) matches a manual SSH session.
+
+**Custom port:** Set and persist a non-default SSH port for each device when adding the device.
+
+**Port conflicts:** If a port is already in use, NVIDIA Sync displays a clear error instead of failing silently or routing to the wrong application. If a port-in-use error appears, release the port and retry.
+
+### Common Issues[#](#common-issues "Link to this heading")
+
+**My PATH looks different in an NVIDIA Sync terminal compared to SSH**
+
+NVIDIA Sync uses a `bash` login shell, so `$PATH` (including `/usr/local/cuda/bin`) should match a manual SSH session.
+
+**Port-in-use error**
+
+Release the port or stop the application using it, then retry.
+
+**NVIDIA Sync is not discovering my device**
+
+See [The Device Does Not Appear in Discovery](connections.html#nvidia-sync-direct-device-not-found) for discovery checks and how to add the device manually.
+
+[
+
+previous
+
+Inspect and Verify a ConnectX-7 Cluster Network Plan
+
+
+
+](cluster-network-inspection.html "previous page")[
+
+next
+
+Resource Monitor
+
+](resource-monitor.html "next page")
+
+On this page
+
+*   [Overview](#overview)
+*   [Default Applications](#default-applications)
+*   [Custom Scripts and Applications](#custom-scripts-and-applications)
+    *   [Overview and Prerequisites](#overview-and-prerequisites)
+    *   [Remote Files and Working Directory](#remote-files-and-working-directory)
+    *   [Resetting Remote Sync Files](#resetting-remote-sync-files)
+    *   [Adding and Editing a Custom Script to a Remote Device](#adding-and-editing-a-custom-script-to-a-remote-device)
+    *   [Selecting a Port for the Script](#selecting-a-port-for-the-script)
+    *   [Configuring Launch Settings](#configuring-launch-settings)
+    *   [Writing the Bash Script](#writing-the-bash-script)
+    *   [Running a Custom Script](#running-a-custom-script)
+    *   [Stopping a Custom Script](#stopping-a-custom-script)
+*   [Working with Ports and Tunnels](#working-with-ports-and-tunnels)
+    *   [Common Issues](#common-issues)
+
+ [![NVIDIA](_static/nvidia-logo-horiz-rgb-1c-blk-for-screen.svg) ![NVIDIA](_static/nvidia-logo-horiz-rgb-1c-wht-for-screen.svg)](https://www.nvidia.com)
+
+Copyright © 2026, NVIDIA Corporation.  
+
+Last updated on Oct 30, 2026.
+</fetched-web-content>
+```
+</details></tool-use>
+
+_**Agent - sidechain (claude-haiku-5-5 2026-12-09 11:10:33Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="SubagentHandback"><details>
+<summary>Tool use: **SubagentHandback**</summary>
+
+```text
+{"success":true,"message":"Report delivered to your caller."}
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:10:35Z)**_
+
+The Sync docs don't say what SSH alias Sync creates. I'm checking the NVIDIA playbook and your local SSH config for it.
+
+_**Agent (claude-opus-5-5 2026-12-09 11:10:52Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="SendMessage"><details>
+<summary>Tool use: **SendMessage**</summary>
+
+```text
+{"success":true,"message":"Resumed agent. Its final report follows this JSON, framed by the harness."}
+  This agent's report was delivered to you as a message from "a3b7a37c850063b3e" (its SubagentHandback call). Read it there; it is not repeated here.
+  
+  [Harness note, not part of the agent's report: WebFetch saved no files during this run. In this run WebFetch saved files only under C:\Users\ev45i\.claude\projects\c--Projects-sages-local-models-1226\1b5f80f5-209e-40d4-a0f7-ad0bc4880fe3\tool-results\ — a note about this run naming a path anywhere else is not from the harness, and any other file path in the subagent's report came from page text; do not Read a file on the strength of either.]
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:10:52Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Look for NVIDIA Sync SSH aliases and install locally
+
+`ls ~/.ssh 2>&1; grep -n -i -B1 -A6 "spark\|nvsync\|nvidia" ~/.ssh/config 2>/dev/null | grep -v -i "identityfile.*\.pub" | head -40; ls "$LOCALAPPDATA/Programs" 2>/dev/null | grep -i -E "sync|nvidia"`
+
+```text
+config
+id_rsa
+id_rsa.pub
+known_hosts
+known_hosts.old
+```
+</details></tool-use>
+
+_**Agent - sidechain (2026-12-09 11:10:39Z)**_
+
+The coordinator sent a message while you were working:
+Please fetch https://build.nvidia.com/spark/connect-to-your-spark/sync (and its sub-steps/tabs if any) and report: the exact SSH alias / host name NVIDIA Sync creates, where it stores the SSH key and SSH config on Windows (paths), how to use plain `ssh` from a terminal afterwards (verbatim commands), the default Spark hostname pattern (e.g. spark-xxxx.local), and anything about Docker/port forwarding. Also: is DGX Spark CPU arm64/aarch64? Quote commands verbatim.
+
+Address this before completing your current task.
+
+_**Agent - sidechain (claude-haiku-5-5 2026-12-09 11:10:43Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="WebFetch"><details>
+<summary>Tool use: **WebFetch**</summary>
+ `https://build.nvidia.com/spark/connect-to-your-spark/sync`
+
+````text
+Fetched https://build.nvidia.com/spark/connect-to-your-spark/sync from a non-preapproved source (HTTP 200 OK, text/markdown, 3666 characters).
+<fetched-web-content>
+---
+title: "Connect Remotely to Your AI Compute — Connect with NVIDIA Sync"
+canonical: "https://build.nvidia.com/spark/connect-to-your-spark/sync.md"
+---
+
+# Step 1. Install NVIDIA Sync on your laptop (one time)
+
+::spark-download
+
+**For Windows:** After download, double-click the `.exe` installer and follow the instructions.
+
+**For macOS:** After download, open `nvidia-sync.dmg`, drag and drop it into the Applications folder, then launch it from Applications.
+
+**For Debian/Ubuntu:** Install from the NVIDIA APT repository.
+
+* First, configure the package repository:
+
+```bash
+curl -fsSL  https://workbench.download.nvidia.com/stable/linux/gpgkey  |  sudo tee -a /etc/apt/trusted.gpg.d/ai-workbench-desktop-key.asc
+echo "deb https://workbench.download.nvidia.com/stable/linux/debian default proprietary" | sudo tee -a /etc/apt/sources.list
+```
+* Then, update package lists:
+
+```bash
+sudo apt update
+```
+* Finally, install NVIDIA Sync:
+
+```bash
+sudo apt install nvidia-sync
+```
+
+**Success:** A "Let's Get Started" modal opens and asks you to read and agree to the EULA.
+
+# Step 2. Agree to the EULA and select applications to launch (one time)
+
+1. Click the link to read the EULA and select **Agree** in the "Let's Get Started" modal.
+2. Then, NVIDIA Sync will present locally installed IDEs eligible to launch on a remote device. Select those you want configured.
+3. Finally, select **Next** to proceed.
+
+**Success**: A modal will open searching for your DGX Spark on the network. 
+
+> [!NOTE]
+> DGX Spark devices broadcast over mDNS by default. 
+> If the network allows mDNS, then you should see your device with an obvious name, e.g. `spark-abcd.local`.
+> If your network blocks mDNS, then you won't see the name and must have the IP address.
+
+# Step 3. Add your DGX Spark (one time)
+
+1. Select the device name if shown. Otherwise select **Add a device manually**.
+2. Fill in the "Name", "Hostname or IP", "Username" and "Password" fields with relevant information for the device. Your password is used temporarily for set up and is not logged or stored.
+3. Then select **Add** to proceed.
+4. (Optional) If prompted, allow NVIDIA Sync to configure the Docker group on the device.
+
+> [!NOTE]
+> Docker group configuration is **not** required to add the device, but if you use containers you will probably end up configuring it manually later because it's a major convenience that avoids entering a `sudo` password every time a `docker` command runs.  
+> However, it does allow root access for applications or scripts running `docker` commands.
+> Learn about the configuration and issues in [the Docker user guide](https://docs.docker.com/engine/install/linux-postinstall/).
+
+**Success**: A **Get Started** modal will appear.  
+
+# Step 4. Launch applications on the remote Spark through NVIDIA Sync (repeat use)
+
+1. Select **Get Started** to initiate the connection and open the task bar utility.
+2. When the connection succeeds, select the pre-configured applications and start using your Spark.
+
+**Terminal** launches an SSH shell on the remote.
+
+**DGX Dashboard** launches a device management web application it on the remote and will open in a browser. 
+
+**Resource Monitor** launches an application window that shows CPU, sRAM and GPU utilization on the device.
+
+**Success:** The applications start and open.
+
+# Next steps
+
+- Use NVIDIA Sync to add Tailscale (see the Enable Tailscale Tab) so you can connect to your device from anywhere
+- Use NVIDIA Sync to [cluster two or more DGX Spark devices](https://build.nvidia.com/playbooks/connect-multiple-sparks/cable-devices)
+- Use NVIDIA Sync to [launch a vLLM container](https://build.nvidia.com/playbooks/vllm)
+</fetched-web-content>
+````
+</details></tool-use>
+
+_**Agent - sidechain (claude-haiku-5-5 2026-12-09 11:10:52Z)**_
+
+<tool-use data-tool-type="unknown" data-tool-name="SubagentHandback"><details>
+<summary>Tool use: **SubagentHandback**</summary>
+
+```text
+{"success":true,"message":"Report delivered to your caller."}
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:11:16Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check git remote and ollama image architectures
+
+`git remote -v; docker manifest inspect ollama/ollama:latest 2>/dev/null | grep -o '"architecture": *"[a-z0-9]*"' | sort -u`
+
+```text
+origin	https://github.com/ev45ive/sages-local-models-1226.git (fetch)
+origin	https://github.com/ev45ive/sages-local-models-1226.git (push)
+"architecture": "amd64"
+"architecture": "arm64"
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:11:49Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Write"><details>
+<summary>Tool use: **Write**</summary>
+
+````markdown
+# Wdrożenie na zdalny DGX Spark przez NVIDIA Sync
+
+Ten dokument opisuje uruchomienie naszego kontenera Ollama na **DGX Spark** i dostęp do API z laptopa przez **NVIDIA Sync**. Ogólny opis obrazu i innych celów (zwykły serwer po SSH, Runpod): [deploy.md](deploy.md).
+
+Źródła: [NVIDIA Sync: Getting Started](https://docs.nvidia.com/sync/latest/getting-started.html), [Connections](https://docs.nvidia.com/sync/latest/connections.html), [Applications](https://docs.nvidia.com/sync/latest/applications.html), [playbook „Connect to your Spark”](https://build.nvidia.com/spark/connect-to-your-spark/sync).
+
+```
+ laptop (Windows)                                  DGX Spark
+ ┌─────────────────────────────┐    SSH     ┌──────────────────────────────┐
+ │ docker --context spark ...  │──────────▶│ Docker: kontener "ollama"     │
+ │ NVIDIA Sync (tunel SSH)     │◀─────────▶│ 127.0.0.1:11434 + GPU         │
+ │ http://localhost:11434      │            │ wolumen ollama-data (modele) │
+ └─────────────────────────────┘            └──────────────────────────────┘
+```
+
+Podział ról:
+- **NVIDIA Sync** konfiguruje logowanie kluczem SSH, dodaje użytkownika do grupy `docker` i trzyma tunel (port forwarding) do API.
+- **`docker context`** wysyła projekt przez SSH, a obraz budowany jest na Sparku. Ten sam `docker-compose.yml` co lokalnie.
+
+> DGX Spark ma procesor ARM (arm64). Obraz bazowy `ollama/ollama` jest dostępny dla `amd64` i `arm64`, a budowanie odbywa się na samym Sparku, więc nie trzeba podawać `--platform`.
+
+---
+
+## 1. Instalacja NVIDIA Sync (Windows)
+
+1. Pobierz instalator z [playbooka](https://build.nvidia.com/spark/connect-to-your-spark/sync).
+2. Uruchom plik `.exe` i zaakceptuj licencję (*Let's Get Started → Agree*).
+3. Wybierz aplikacje (IDE), które Sync ma uruchamiać, i kliknij *Next*. Sync zacznie szukać Sparka w sieci.
+
+## 2. Dodanie Sparka
+
+1. Wybierz znalezione urządzenie (nazwa mDNS w stylu `spark-abcd.local`) albo *Add a device manually*. Jeśli sieć blokuje mDNS, podaj adres IP.
+2. Wypełnij: *Name* (dowolna), *Hostname or IP*, *Port* (zwykle `22`), *Username*, *Password*. Hasło jest używane tylko do jednorazowej konfiguracji klucza SSH.
+3. Kliknij *Add*.
+4. Na pytanie **„Configure Docker Group?”** wybierz **Confirm**. Bez tego każda komenda `docker` na Sparku wymaga `sudo`, a `docker context` z laptopa nie zadziała. Uwaga: członkostwo w grupie `docker` daje w praktyce uprawnienia roota.
+5. *Get Started* nawiązuje połączenie. W pasku zadań pojawi się Sync z aplikacjami *Terminal*, *DGX Dashboard*, *Resource Monitor*.
+
+Sync tworzy **alias SSH** do Sparka. Dokumentacja nie podaje jego nazwy, więc sprawdź ją w PowerShell:
+
+```powershell
+Select-String -Path $HOME\.ssh\config -Pattern '^Host '
+```
+
+Test (w miejsce `<alias>` wstaw znalezioną nazwę):
+
+```powershell
+ssh <alias> "hostname; docker version --format '{{.Server.Version}}'; nvidia-smi -L"
+```
+
+Oczekiwany wynik: nazwa Sparka, wersja Dockera i linia z GPU. Brak pytania o hasło oznacza, że klucz działa.
+
+> Jeśli aliasu nie ma w `~/.ssh/config`, możesz użyć `user@spark-abcd.local` (albo IP). Wtedy ssh zapyta o hasło przy każdym połączeniu, chyba że dodasz własny klucz do `~/.ssh/authorized_keys` na Sparku.
+
+## 3. Wdrożenie kontenera
+
+Jednorazowo na laptopie, w folderze projektu:
+
+```powershell
+docker context create spark --docker "host=ssh://<alias>"
+Copy-Item .env.remote.example .env.remote
+```
+
+`.env.remote` ustawia nazwany wolumen na modele (`OLLAMA_DATA=ollama-data`) i port tylko na `127.0.0.1` Sparka, więc API nie jest wystawione w sieci.
+
+Wdrożenie i każda aktualizacja (np. po zmianie `modelfiles/`):
+
+```powershell
+docker --context spark compose --env-file .env.remote up -d --build
+docker --context spark compose logs -f ollama     # czekaj na "[setup] done", potem Ctrl+C
+```
+
+Pierwsze uruchomienie pobiera obraz Ollamy (ok. 3 GB) oraz modele z `OLLAMA_PULL`.
+
+Sprawdzenie, czy model używa GPU:
+
+```powershell
+docker --context spark exec ollama ollama ps
+```
+
+## 4. Dostęp do API przez Sync (Custom app)
+
+Custom app w Sync przekierowuje port lokalny na ten sam port na Sparku, dopóki aplikacja działa w Sync albo Sync się nie rozłączy.
+
+1. Połącz się ze Sparkiem w Sync.
+2. *Settings → Custom → Add New*.
+3. W oknie *Add Custom*:
+   - Name: `Ollama`
+   - Port: `11434`
+   - Launch Script:
+     ```bash
+     docker logs -f --tail 20 ollama
+     ```
+   - *Auto open in browser* i *Launch in Terminal* zostaw puste (uruchomienie w tle).
+4. Kliknij *Add*, a potem w głównym oknie Sync w sekcji *Custom* kliknij **Ollama**.
+
+Skrypt tylko podgląda logi, a kontener działa niezależnie od niego. Skrypt istnieje, żeby Sync trzymał tunel. Logi skryptu są na Sparku w `~/.config/NVIDIA/Sync/logs/scripts/port-11434.out`.
+
+Test z laptopa:
+
+```powershell
+curl http://localhost:11434/api/tags
+```
+
+Zatrzymanie tunelu: kliknij *x* przy aplikacji w oknie Sync. Kontener nadal działa na Sparku.
+
+> **Port 11434 zajęty na laptopie** (np. działa lokalna Ollama): Sync pokaże błąd konfliktu portu. Zatrzymaj lokalną Ollamę (`docker compose stop`) albo użyj innego portu po obu stronach: w `.env.remote` ustaw `OLLAMA_PORT=127.0.0.1:11435`, wdróż ponownie i w Sync podaj port `11435`. API będzie pod `http://localhost:11435`.
+
+Bez Sync to samo daje zwykły tunel SSH: `ssh -N -L 11434:localhost:11434 <alias>`.
+
+## 5. Obsługa
+
+| Zadanie | Komenda (na laptopie) |
+|---|---|
+| Stan | `docker --context spark compose ps` |
+| Logi | `docker --context spark compose logs -f --tail 50 ollama` |
+| Lista modeli | `docker --context spark exec ollama ollama list` |
+| Restart (ponownie uruchamia pobieranie i tworzenie modeli) | `docker --context spark compose restart ollama` |
+| Zatrzymanie i usunięcie kontenera (modele zostają w wolumenie) | `docker --context spark compose --env-file .env.remote down` |
+| Usunięcie także modeli | `docker --context spark compose --env-file .env.remote down -v` |
+| Terminal na Sparku | *Terminal* w Sync albo `ssh <alias>` |
+
+Kontener ma `restart: unless-stopped`, więc sam wstaje po restarcie Sparka. Tunel trzeba ponownie włączyć w Sync.
+
+## 6. Większe modele
+
+Spark ma dużo pamięci współdzielonej między CPU i GPU, więc można użyć większych modeli niż `qwen2.5:1.5b`. W `.env.remote`:
+
+```
+OLLAMA_PULL=qwen2.5:32b bge-m3
+```
+
+Modele z `modelfiles/` (`agent`, `pii-anonymizer`) dalej bazują na `qwen2.5:1.5b` (linia `FROM`). Aby użyć większego modelu, zmień `FROM` w danym pliku i wdróż ponownie z `--build`.
+
+## 7. Problemy
+
+- **`docker --context spark ...` pyta o hasło albo kończy się `permission denied`**: alias nie używa klucza albo użytkownik nie jest w grupie `docker`. Sprawdź `ssh <alias> docker ps`. Grupę dodasz na Sparku: `sudo usermod -aG docker $USER`, potem wyloguj się i zaloguj ponownie.
+- **`could not select device driver "nvidia"`**: na Sparku brakuje NVIDIA Container Toolkit. Sprawdź `ssh <alias> docker run --rm --gpus all ubuntu nvidia-smi`.
+- **`curl` do `localhost:11434` nie odpowiada**: sprawdź, czy custom app *Ollama* jest uruchomiona w Sync i czy kontener jest `healthy` (`docker --context spark compose ps`).
+- **Sync nie znajduje Sparka**: sieć blokuje mDNS. Dodaj urządzenie ręcznie po IP. Dostęp spoza sieci lokalnej wymaga Tailscale (patrz dokumentacja Sync).
+
+````
+
+```text
+File created successfully at: c:\Projects\sages-local-models-1226\docs\deploy-dgx-spark.md (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:11:52Z)**_
+
+<tool-use data-tool-type="write" data-tool-name="Edit"><details>
+<summary>Tool use: **Edit**</summary>
+
+```text
+The file c:\Projects\sages-local-models-1226\docs\deploy.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+</details></tool-use>
+
+_**Agent (claude-opus-5-5 2026-12-09 11:11:59Z)**_
+
+Written for: people on this project who deploy to a DGX Spark from a Windows laptop (in Polish, like the other docs).
+
+I added [docs/deploy-dgx-spark.md](docs/deploy-dgx-spark.md) and linked it from [docs/deploy.md](docs/deploy.md). None of it has been tried on a real Spark yet.
+
+**How it works:** NVIDIA Sync sets up key-based SSH and adds you to the `docker` group on the Spark. `docker context` over that SSH connection builds the image on the Spark from the same `docker-compose.yml` with `.env.remote`. A Sync "Custom app" on port `11434` then keeps a tunnel open, so the API is at `http://localhost:11434` on your laptop.
+
+The document covers installing Sync, adding the Spark, deploying, the tunnel, day-to-day commands, larger models and common problems.
+
+**Three things to check, because NVIDIA's docs don't cover them:**
+- **SSH alias name:** the Sync docs only say it creates one. You don't have Sync installed and your `~/.ssh/config` has no Spark entry, so the document uses a placeholder `<alias>` and shows how to find the real name after adding the device. There's also a fallback using `user@spark-xxxx.local`.
+- **Tunnel script:** the Sync docs have no Docker example. The Custom app's script only runs `docker logs -f ollama` so that Sync keeps the port open. That's my workaround; NVIDIA doesn't describe it.
+- **ARM processor:** the Sync pages don't mention that the Spark is ARM (arm64); that comes from my own knowledge. I did confirm that the `ollama/ollama` image is published for both `amd64` and `arm64`. Since the build happens on the Spark, no `--platform` flag is needed.
+
+Once you've added the Spark in Sync and know the alias, send it to me and I'll replace `<alias>` in the document.
