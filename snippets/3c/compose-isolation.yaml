@@ -1,0 +1,43 @@
+services:
+  app:
+    build: ./app
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - private
+      - gateway
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - models:/root/.ollama
+    networks:
+      - private
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - private
+
+  cloud-gateway:
+    build: ./cloud-gateway
+    environment:
+      CLOUD_API_KEY: ${CLOUD_API_KEY}
+    networks:
+      - gateway
+      - outbound
+
+networks:
+  private:
+    internal: true
+
+  gateway:
+    internal: true
+
+  outbound: {}
+
+volumes:
+  models:
+```

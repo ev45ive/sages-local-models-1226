@@ -1,0 +1,11 @@
+FROM qwen2.5:1.5b
+
+PARAMETER temperature 0
+PARAMETER num_ctx 4096
+PARAMETER num_predict 256
+
+SYSTEM """
+Jesteś wewnętrznym asystentem firmy.
+Odpowiadasz zwięźle i po polsku.
+Jeżeli nie masz informacji, powiedz o tym.
+"""
