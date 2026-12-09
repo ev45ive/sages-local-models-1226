@@ -3,6 +3,20 @@
     "runpod": {
       "type": "http",
       "url": "https://mcp.runpod.io/"
+    },
+    "dbhub": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@bytebase/dbhub@latest",
+        "--transport",
+        "stdio",
+        "--dsn",
+        "postgres://rag:rag@localhost:5432/rag?sslmode=disable"
+      ]
     }
   }
 }
