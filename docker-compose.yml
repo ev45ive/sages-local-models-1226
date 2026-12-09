@@ -1,13 +1,21 @@
 services:
   ollama:
-    image: ollama/ollama:latest
+    build: .
+    # Tag used for `docker compose push` (Runpod pulls it from a registry).
+    image: ${OLLAMA_IMAGE:-sages-ollama:latest}
     container_name: ollama
     ports:
-      - "11434:11434"
+      # Local default: all interfaces. On a remote host set OLLAMA_PORT=127.0.0.1:11434
+      # and reach it through an SSH tunnel (Ollama has no authentication).
+      - "${OLLAMA_PORT:-11434}:11434"
     volumes:
-      - ./data/ollama:/root/.ollama
+      # Local default: ./data/ollama. On a remote host set OLLAMA_DATA=ollama-data
+      # (named volume), because bind paths are resolved on the remote machine.
+      - ${OLLAMA_DATA:-./data/ollama}:/root/.ollama
     environment:
       - OLLAMA_KEEP_ALIVE=24h
+      # Base models pulled at startup; /modelfiles/*.Modelfile are then built on top of them.
+      - OLLAMA_PULL=${OLLAMA_PULL:-qwen2.5:1.5b bge-m3}
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
@@ -24,14 +32,6 @@ services:
               count: all
               capabilities: [gpu]
 
-  # One-shot job: pulls the model into ./data/ollama, then exits
-  ollama-pull:
-    image: ollama/ollama:latest
-    container_name: ollama-pull
-    depends_on:
-      ollama:
-        condition: service_healthy
-    environment:
-      - OLLAMA_HOST=http://ollama:11434
-    entrypoint: ["ollama", "pull", "qwen2.5:1.5b"]
-    restart: "no"
+volumes:
+  # Used only when OLLAMA_DATA=ollama-data.
+  ollama-data:

@@ -1,0 +1,16 @@
+# Embeddingi dla RAG.
+# qwen2.5:1.5b to model czatowy, NIE model embeddingowy. Do RAG potrzebny jest osobny model.
+# bge-m3: wielojęzyczny (dobrze radzi sobie z polskim), wektory 1024-wymiarowe, kontekst do 8192 tokenów,
+# nie wymaga prefiksów typu "query:" / "passage:".
+#
+# Najpierw pobierz model bazowy: docker exec ollama ollama pull bge-m3
+# Budowanie:                    docker exec ollama ollama create embed -f /modelfiles/embed.Modelfile
+
+FROM bge-m3
+
+# Jedyny istotny parametr: ile tokenów fragmentu model "widzi".
+# Tekst dłuższy niż num_ctx jest ucinany, a jego końcówka nie trafia do wektora.
+# Ustaw >= maksymalnej długości chunka. Większa wartość = więcej pamięci.
+PARAMETER num_ctx 8192
+
+# temperature, top_p, SYSTEM, TEMPLATE itp. nie mają znaczenia dla embeddingów: model nic nie generuje.

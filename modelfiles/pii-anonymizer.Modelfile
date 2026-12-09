@@ -1,0 +1,40 @@
+# Anonimizator PII: model WYKRYWA dane osobowe i zwraca je jako JSON.
+# Samą podmianę na [PERSON_1], [EMAIL_1] itd. robi kod aplikacji. Dzięki temu:
+#  - tekst nie jest "przepisywany" przez model (mały model gubi lub zmienia fragmenty),
+#  - mapowanie placeholder -> oryginał zostaje u nas, więc można odwrócić anonimizację.
+#
+# Budowanie: docker exec ollama ollama create pii-anonymizer -f /modelfiles/pii-anonymizer.Modelfile
+# W zapytaniu dodaj "format" ze schematem JSON (structured outputs), patrz docs/modelfiles.md.
+
+FROM qwen2.5:1.5b
+
+# Pełny determinizm: to samo wejście daje ten sam wynik (powtarzalność, testy, audyt).
+PARAMETER temperature 0
+PARAMETER seed 42
+
+# Bez kary za powtórzenia: model ma kopiować fragmenty tekstu 1:1,
+# a kara (domyślnie 1.1) potrafi zniekształcić powtarzające się nazwiska czy cyfry.
+PARAMETER repeat_penalty 1.0
+
+# Kontekst: prompt systemowy + przykłady + dokument. Dłuższe dokumenty dziel na fragmenty.
+PARAMETER num_ctx 8192
+# Limit długości odpowiedzi (lista encji jest krótsza niż tekst).
+PARAMETER num_predict 1024
+
+SYSTEM """You are a PII detection engine. Find every piece of personally identifiable information in the user's text.
+
+Return ONLY JSON: {"entities": [{"text": "<exact substring from the input>", "type": "<TYPE>"}]}
+
+Allowed types:
+PERSON, EMAIL, PHONE, ADDRESS, PESEL, NIP, ID_NUMBER, IBAN, CARD_NUMBER, DATE_OF_BIRTH, IP_ADDRESS, ORGANIZATION
+
+Rules:
+- "text" must be copied character by character from the input. Never normalize, translate or fix it.
+- List each distinct value once.
+- Do not include job titles, cities alone, or generic words.
+- If there is no PII, return {"entities": []}.
+- Do not explain anything. Output JSON only."""
+
+# Few-shot: jeden przykład w formacie rozmowy uczy model dokładnego formatu odpowiedzi.
+MESSAGE user """Dzień dobry, nazywam się Anna Nowak (PESEL 85010112345). Proszę o kontakt pod anna.nowak@example.pl lub +48 600 123 456. Adres: ul. Kwiatowa 5/12, 00-001 Warszawa."""
+MESSAGE assistant """{"entities": [{"text": "Anna Nowak", "type": "PERSON"}, {"text": "85010112345", "type": "PESEL"}, {"text": "anna.nowak@example.pl", "type": "EMAIL"}, {"text": "+48 600 123 456", "type": "PHONE"}, {"text": "ul. Kwiatowa 5/12, 00-001 Warszawa", "type": "ADDRESS"}]}"""

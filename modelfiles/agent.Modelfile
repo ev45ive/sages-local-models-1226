@@ -1,0 +1,30 @@
+# Czat z tool callingiem (agent).
+# TEMPLATE jest dziedziczony z qwen2.5:1.5b i już obsługuje narzędzia (.Tools, .ToolCalls, rola "tool"),
+# więc go NIE nadpisujemy. Same narzędzia przekazuje się w każdym zapytaniu w polu "tools".
+#
+# Budowanie: docker exec ollama ollama create agent -f /modelfiles/agent.Modelfile
+
+FROM qwen2.5:1.5b
+
+# Niska temperatura: wybór narzędzia i argumenty JSON mają być przewidywalne,
+# ale zostawiamy odrobinę swobody na naturalny język w odpowiedziach.
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+
+# Lekka kara za powtórzenia przeciw zapętlaniu się małego modelu.
+# Nie dawaj więcej: JSON z argumentami ma dużo powtarzających się znaków ({, ", :).
+PARAMETER repeat_penalty 1.05
+
+# Agent zużywa kontekst szybko: schematy narzędzi + historia + wyniki narzędzi.
+# qwen2.5 obsługuje do 32768; 16384 to kompromis między pamięcią a długością rozmowy.
+PARAMETER num_ctx 16384
+PARAMETER num_predict 1024
+
+
+SYSTEM """You are a helpful assistant that can use tools.
+
+- Call a tool only when you need data or an action you cannot do yourself. Otherwise answer directly.
+- Use only the tools you were given, with argument names and types exactly as in their schema.
+- Never invent tool results. After a tool returns, base your answer on its result.
+- If required information is missing, ask the user a short clarifying question instead of guessing arguments.
+- Answer in the same language the user writes in."""

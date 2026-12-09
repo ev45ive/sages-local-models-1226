@@ -24,12 +24,12 @@ Ten dokument opisuje, jak uruchomić na własnym komputerze lokalny model język
  Twój kod / curl / przeglądarka
             │  HTTP, port 11434
             ▼
- ┌──────────────────────────────┐        ┌─────────────────────────┐
- │ kontener "ollama"            │        │ kontener "ollama-pull"  │
- │ serwer Ollama (stale działa) │◄───────│ jednorazowo pobiera     │
- │ ładuje model do GPU/RAM      │ HTTP   │ model qwen2.5:1.5b      │
- └──────────────┬───────────────┘        │ i się kończy            │
-                │                        └─────────────────────────┘
+ ┌──────────────────────────────────────────┐
+ │ kontener "ollama" (obraz sages-ollama)   │
+ │ 1. serwer Ollama (stale działa)          │
+ │ 2. przy starcie: pobiera modele bazowe   │
+ │    i tworzy warianty z modelfiles/       │
+ └──────────────┬───────────────────────────┘
                 │ pliki modelu
                 ▼
    ./data/ollama  (folder na Twoim dysku)
@@ -42,11 +42,11 @@ Ten dokument opisuje, jak uruchomić na własnym komputerze lokalny model język
 
 Przebieg `docker compose up -d`:
 
-1. Docker pobiera obraz `ollama/ollama` z internetu (tylko za pierwszym razem, ok. 3 GB).
+1. Docker buduje obraz `sages-ollama` z `Dockerfile` (za pierwszym razem pobiera `ollama/ollama`, ok. 3 GB).
 2. Startuje kontener `ollama`, czyli serwer.
 3. Docker co 10 s sprawdza, czy serwer odpowiada (tzw. *healthcheck*).
-4. Gdy serwer jest gotowy, startuje kontener `ollama-pull`. Wysyła on do serwera polecenie „pobierz model `qwen2.5:1.5b`” i kończy działanie.
-5. Model trafia do folderu `./data/ollama`. Przy kolejnych uruchomieniach nie jest pobierany ponownie.
+4. Gdy serwer jest gotowy, skrypt startowy pobiera modele z `OLLAMA_PULL` (`qwen2.5:1.5b`, `bge-m3`) i tworzy z `modelfiles/` modele `agent`, `embed`, `pii-anonymizer`.
+5. Modele trafiają do folderu `./data/ollama`. Przy kolejnych uruchomieniach nie są pobierane ponownie.
 
 ---
 
@@ -194,7 +194,10 @@ Następnie wykonaj `wsl --shutdown` i uruchom ponownie Docker Desktop. Limit dot
 
 | Ścieżka | Co to jest |
 |---|---|
-| `docker-compose.yml` | Definicja kontenerów: serwer Ollama oraz jednorazowe pobranie modelu. |
+| `docker-compose.yml` | Definicja kontenera z serwerem Ollama. |
+| `Dockerfile`, `docker/entrypoint.sh` | Własny obraz: Ollama + modelfiles + skrypt, który przy starcie pobiera modele i tworzy warianty z `modelfiles/`. |
+| `.env.remote.example` | Przykładowe ustawienia dla zdalnej maszyny, patrz [deploy.md](deploy.md). |
+| `modelfiles/` | Pliki Modelfile z własnymi wariantami modeli (anonimizator PII, agent, embeddingi). Wbudowane w obraz jako `/modelfiles`. Opis: [modelfiles.md](modelfiles.md). |
 | `data/ollama/` | Dane Ollamy na Twoim dysku. Tworzy się sam przy pierwszym uruchomieniu. **Nie jest commitowany** (jest w `.gitignore`). |
 | `data/ollama/models/` | Pobrane modele (ok. 1 GB). |
 | `data/ollama/id_ed25519`, `id_ed25519.pub` | Klucze wygenerowane automatycznie przez Ollamę (służą do logowania w ollama.com). Klucz prywatny: **nie udostępniać, nie commitować**. |
@@ -204,48 +207,45 @@ Następnie wykonaj `wsl --shutdown` i uruchom ponownie Docker Desktop. Limit dot
 
 ## 5. Opis docker-compose.yml
 
+Kontener budowany jest z własnego obrazu (`Dockerfile`): oficjalna Ollama + wbudowane `modelfiles/` + skrypt startowy `docker/entrypoint.sh`. Ten sam obraz działa lokalnie, na zdalnej maszynie po SSH i na Runpod, patrz [deploy.md](deploy.md).
+
+Skrypt startowy: uruchamia `ollama serve`, pobiera modele bazowe z `OLLAMA_PULL`, a potem tworzy model z każdego pliku `modelfiles/<nazwa>.Modelfile` pod nazwą `<nazwa>` (`agent`, `embed`, `pii-anonymizer`). Błąd pobierania jest tylko logowany, serwer działa dalej.
+
 ```yaml
 services:
-  ollama:                                  # serwis 1: serwer Ollama
-    image: ollama/ollama:latest            # oficjalny obraz Ollamy z Docker Hub
-    container_name: ollama                 # stała nazwa, np. do: docker logs ollama
+  ollama:
+    build: .                                   # buduje obraz z Dockerfile
+    image: ${OLLAMA_IMAGE:-sages-ollama:latest}  # nazwa obrazu (do docker compose push)
+    container_name: ollama                     # stała nazwa, np. do: docker logs ollama
     ports:
-      - "11434:11434"                      # host:kontener, API dostępne na localhost:11434
+      - "${OLLAMA_PORT:-11434}:11434"          # host:kontener, API na localhost:11434
     volumes:
-      - ./data/ollama:/root/.ollama        # modele zapisywane w folderze projektu
+      - ${OLLAMA_DATA:-./data/ollama}:/root/.ollama   # modele; lokalnie w folderze projektu
     environment:
-      - OLLAMA_KEEP_ALIVE=24h              # model zostaje w pamięci 24h po ostatnim użyciu
-                                           # (domyślnie 5 min, potem pierwsze zapytanie jest wolniejsze)
-    healthcheck:                           # jak Docker sprawdza, czy serwer już działa
-      test: ["CMD", "ollama", "list"]      # komenda kończy się sukcesem tylko, gdy serwer odpowiada
+      - OLLAMA_KEEP_ALIVE=24h                  # model zostaje w pamięci 24h po ostatnim użyciu
+      - OLLAMA_PULL=${OLLAMA_PULL:-qwen2.5:1.5b bge-m3}  # modele bazowe pobierane przy starcie
+    healthcheck:                               # jak Docker sprawdza, czy serwer już działa
+      test: ["CMD", "ollama", "list"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 10s
-    restart: unless-stopped                # serwer sam wstaje po restarcie Dockera/komputera,
-                                           # chyba że ręcznie go zatrzymasz
-    deploy:                                # dostęp do GPU NVIDIA
+    restart: unless-stopped                    # serwer sam wstaje po restarcie Dockera/komputera
+    deploy:                                    # dostęp do GPU NVIDIA
       resources:
         reservations:
           devices:
             - driver: nvidia
-              count: all                   # wszystkie dostępne karty
+              count: all
               capabilities: [gpu]
 
-  ollama-pull:                             # serwis 2: jednorazowe pobranie modelu
-    image: ollama/ollama:latest            # ten sam obraz, bo potrzebujemy tylko klienta "ollama"
-    container_name: ollama-pull
-    depends_on:
-      ollama:
-        condition: service_healthy         # start dopiero, gdy serwer przejdzie healthcheck
-    environment:
-      - OLLAMA_HOST=http://ollama:11434    # klient łączy się z serwerem po nazwie serwisu
-                                           # (Compose tworzy sieć, w której "ollama" to adres kontenera)
-    entrypoint: ["ollama", "pull", "qwen2.5:1.5b"]   # zamiast startować serwer: pobierz model
-    restart: "no"                          # po zakończeniu nie uruchamiaj ponownie
+volumes:
+  ollama-data:                                 # używany tylko, gdy OLLAMA_DATA=ollama-data
 ```
 
-**Jak zmienić model?** W linii `entrypoint` zamień `qwen2.5:1.5b` na inny tag z https://ollama.com/library (np. `qwen2.5:7b`) i uruchom `docker compose up -d` jeszcze raz. Pamiętaj, że większe modele potrzebują więcej pamięci GPU lub RAM.
+Wartości `${ZMIENNA:-domyślna}` można nadpisać w pliku `.env` obok `docker-compose.yml` albo przez `--env-file`.
+
+**Jak zmienić model?** Ustaw `OLLAMA_PULL` (np. w `.env`: `OLLAMA_PULL=qwen2.5:7b bge-m3`) i uruchom `docker compose up -d`. Po zmianie plików w `modelfiles/` uruchom `docker compose up -d --build`, bo są one wbudowane w obraz. Pamiętaj, że większe modele potrzebują więcej pamięci GPU lub RAM.
 
 ---
 
@@ -266,10 +266,10 @@ docker compose up -d
 **Krok 3: poczekaj na pobranie modelu (ok. 1 GB).**
 
 ```bash
-docker compose logs -f ollama-pull
+docker compose logs -f ollama
 ```
 
-`-f` (*follow*) wyświetla logi na bieżąco. Gdy zobaczysz `success`, naciśnij `Ctrl+C`. Spowoduje to tylko wyjście z podglądu logów, a kontenery nadal działają.
+`-f` (*follow*) wyświetla logi na bieżąco. Gdy zobaczysz `[setup] done`, naciśnij `Ctrl+C`. Spowoduje to tylko wyjście z podglądu logów, a kontenery nadal działają.
 
 **Krok 4: sprawdź stan.**
 
@@ -279,7 +279,6 @@ docker compose ps -a
 
 Oczekiwany wynik:
 - `ollama`: `Up ... (healthy)`
-- `ollama-pull`: `Exited (0)`. To jest **poprawne**: kod `0` oznacza sukces, a ten kontener ma się zakończyć.
 
 **Krok 5: sprawdź, czy model jest dostępny i czy używa GPU.**
 
@@ -409,13 +408,13 @@ Na komputerze bez GPU NVIDIA kontener `ollama` nie wystartuje (błąd typu `coul
 - Docker Desktop: *Settings → General → Use the WSL 2 based engine* musi być włączone.
 - Zobacz `docker compose logs ollama` i szukaj linii z `inference compute` albo błędów zawierających `cuda`.
 
-### `ollama-pull` ma status `Exited (1)`
+### W logach jest `[setup] FAILED`
 
-Pobieranie się nie udało (np. brak internetu albo literówka w nazwie modelu). Sprawdź przyczynę i ponów:
+Pobieranie albo tworzenie modelu się nie udało (np. brak internetu albo literówka w nazwie modelu). Serwer działa dalej. Sprawdź przyczynę i ponów:
 
 ```bash
-docker compose logs ollama-pull
-docker compose up -d        # ponownie uruchomi ollama-pull
+docker compose logs ollama | grep setup
+docker compose restart ollama   # skrypt startowy uruchomi się ponownie
 ```
 
 ### Pierwsza odpowiedź jest wolna
